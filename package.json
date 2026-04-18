@@ -1,0 +1,13 @@
+{
+  "name": "automated-grow-show",
+  "version": "2.0.0",
+  "private": true,
+  "description": "6Phene Grow OS — interactive cannabis cultivation configurator (GitHub Pages)",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-vm-modules tests/calculators/metrics.test.js && node --experimental-vm-modules tests/data/seeds.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
