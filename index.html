@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6Phene Grow OS — Professional Cannabis Cultivation System</title>
+<meta property="og:title" content="Grow OS — Professional Cannabis Cultivation System">
+<meta property="og:description" content="Interactive grow configurator with 60+ strains, dynamic scaling (1-100 plants), VPD charts, nutrient schedules, automation schematics, and complete Canadian BOM. Built for professional cultivators.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://6phene.github.io/Automated-Grow-Show/">
+<meta property="og:image" content="https://6phene.github.io/Automated-Grow-Show/og-image.png">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green:#00ff87; --green-dim:#00c466; --green-dark:#003820;
+  --amber:#ffb347; --amber-dark:#3a2800;
+  --red:#ff4f4f; --red-dark:#3a0000;
+  --blue:#4fc3f7; --blue-dark:#002a3a;
+  --purple:#c084fc; --purple-dark:#1e0a3a;
+  --bg:#080c08; --bg2:#0d130d; --bg3:#121a12; --bg4:#172017;
+  --border:#1a2a1a; --border2:#243424;
+  --text:#bdd8bd; --text-dim:#5a7a5a; --text-bright:#e8f5e8;
+  --mono:'Space Mono',monospace; --display:'Bebas Neue',sans-serif; --body:'DM Sans',sans-serif;
+  --radius:4px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.7;overflow-x:hidden;}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--green-dim);}
+
+/* HEADER */
+header{position:sticky;top:0;z-index:200;background:rgba(8,12,8,0.97);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:52px;gap:16px;}
+.logo{font-family:var(--display);font-size:24px;color:var(--green);letter-spacing:3px;white-space:nowrap;flex-shrink:0;}
+.logo-sub{font-family:var(--mono);font-size:9px;color:var(--text-dim);letter-spacing:1px;}
+.header-center{display:flex;align-items:center;gap:8px;flex:1;justify-content:center;}
+.plant-count-display{font-family:var(--display);font-size:32px;color:var(--green);line-height:1;min-width:60px;text-align:center;}
+.plant-count-label{font-family:var(--mono);font-size:9px;color:var(--text-dim);text-align:center;}
+nav{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end;}
+nav a{font-family:var(--mono);font-size:10px;color:var(--text-dim);text-decoration:none;padding:4px 8px;border:1px solid transparent;border-radius:var(--radius);transition:all 0.15s;white-space:nowrap;}
+nav a:hover{color:var(--green);border-color:var(--border2);}
+
+/* CONFIGURATOR */
+.configurator{background:var(--bg2);border-bottom:2px solid var(--green);padding:28px 24px;position:relative;overflow:hidden;}
+.configurator::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% -20%,rgba(0,255,135,0.06) 0%,transparent 70%);pointer-events:none;}
+.config-inner{max-width:1200px;margin:0 auto;}
+.config-title{font-family:var(--display);font-size:48px;color:var(--text-bright);letter-spacing:2px;line-height:1;}
+.config-title span{color:var(--green);}
+.config-subtitle{font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:4px;margin-bottom:24px;}
+.config-grid{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:20px;align-items:end;}
+.config-field label{font-family:var(--mono);font-size:10px;color:var(--green);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:8px;}
+.config-field input[type=range]{width:100%;-webkit-appearance:none;height:3px;background:var(--border2);border-radius:2px;outline:none;cursor:pointer;}
+.config-field input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--green);box-shadow:0 0 12px rgba(0,255,135,0.5);cursor:pointer;transition:transform 0.1s;}
+.config-field input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2);}
+.range-val{font-family:var(--display);font-size:36px;color:var(--green);line-height:1;margin-top:6px;}
+.range-unit{font-family:var(--mono);font-size:10px;color:var(--text-dim);}
+.config-field select{width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text-bright);padding:10px 14px;font-family:var(--mono);font-size:11px;border-radius:var(--radius);outline:none;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2300ff87' d='M6 8L0 0h12z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;}
+.config-field select:focus{border-color:var(--green);}
+.config-field select option{background:var(--bg3);}
+.btn-calculate{background:var(--green);color:#050f05;font-family:var(--display);font-size:22px;letter-spacing:2px;padding:14px 28px;border:none;border-radius:var(--radius);cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+.btn-calculate:hover{background:#00e07a;box-shadow:0 0 24px rgba(0,255,135,0.4);}
+
+/* METRICS BAR */
+.metrics-bar{background:var(--bg3);border-bottom:1px solid var(--border);padding:12px 24px;}
+.metrics-inner{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;}
+.metric{padding:8px 16px;border-right:1px solid var(--border);text-align:center;}
+.metric:last-child{border-right:none;}
+.metric-val{font-family:var(--display);font-size:26px;color:var(--green);line-height:1;}
+.metric-label{font-family:var(--mono);font-size:9px;color:var(--text-dim);margin-top:2px;}
+.metric.warn .metric-val{color:var(--amber);}
+.metric.info .metric-val{color:var(--blue);}
+
+/* TAB SYSTEM */
+.tabs-container{max-width:1200px;margin:0 auto;padding:0 24px;}
+.tabs-nav{display:flex;gap:0;border-bottom:1px solid var(--border);margin-top:24px;overflow-x:auto;}
+.tab-btn{font-family:var(--mono);font-size:11px;color:var(--text-dim);padding:10px 18px;border:none;border-bottom:2px solid transparent;background:transparent;cursor:pointer;transition:all 0.15s;white-space:nowrap;margin-bottom:-1px;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--green);border-bottom-color:var(--green);}
+.tab-content{display:none;padding:28px 0;}
+.tab-content.active{display:block;}
+
+/* SECTION HEADERS */
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;}
+.sec-num{font-family:var(--mono);font-size:10px;color:var(--green);opacity:0.4;}
+.sec-title{font-family:var(--display);font-size:38px;color:var(--text-bright);letter-spacing:1px;}
+.sec-desc{font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-bottom:24px;}
+
+/* CARDS */
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;}
+.grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;}
+.grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px;transition:border-color 0.2s;}
+.card:hover{border-color:rgba(0,255,135,0.15);}
+.card-tag{font-family:var(--mono);font-size:9px;color:var(--green);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px;}
+.card h3{font-size:15px;font-weight:600;color:var(--text-bright);margin-bottom:6px;}
+.card p{font-size:13px;color:var(--text-dim);line-height:1.6;}
+
+/* STAT BOXES */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:24px;}
+.stat-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;text-align:center;}
+.stat-val{font-family:var(--display);font-size:30px;color:var(--green);line-height:1;}
+.stat-unit{font-family:var(--mono);font-size:9px;color:var(--text-dim);}
+.stat-label{font-size:11px;color:var(--text-dim);margin-top:3px;}
+
+.dyn{color:var(--amber) !important;}
+
+/* TABLES */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+th{background:var(--bg3);border-bottom:1px solid var(--border2);padding:8px 12px;text-align:left;font-family:var(--mono);font-size:9px;color:var(--green);text-transform:uppercase;letter-spacing:1px;white-space:nowrap;}
+td{border-bottom:1px solid var(--border);padding:8px 12px;color:var(--text);vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+tr:nth-child(even) td{background:rgba(255,255,255,0.01);}
+tr:hover td{background:rgba(0,255,135,0.03);}
+td.highlight{color:var(--text-bright);font-weight:600;}
+td.green{color:var(--green);font-family:var(--mono);font-size:11px;}
+td.amber{color:var(--amber);}
+td.blue{color:var(--blue);}
+
+/* SCHEMATIC */
+.schematic{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;font-family:var(--mono);font-size:11px;white-space:pre;overflow-x:auto;line-height:1.7;color:var(--green);}
+.schematic .d{color:var(--text-dim);}
+.schematic .a{color:var(--amber);}
+.schematic .b{color:var(--blue);}
+.schematic .r{color:var(--red);}
+.schematic .w{color:var(--text-bright);}
+
+/* CALLOUT */
+.callout{border-left:2px solid var(--green);padding:12px 16px;background:rgba(0,255,135,0.04);border-radius:0 var(--radius) var(--radius) 0;margin:14px 0;font-size:13px;}
+.callout.warn{border-left-color:var(--amber);background:rgba(255,179,71,0.04);}
+.callout.info{border-left-color:var(--blue);background:rgba(79,195,247,0.04);}
+.callout.danger{border-left-color:var(--red);background:rgba(255,79,79,0.04);}
+.callout strong{color:var(--green);}
+.callout.warn strong{color:var(--amber);}
+.callout.info strong{color:var(--blue);}
+.callout.danger strong{color:var(--red);}
+
+/* TIMELINE */
+.timeline{position:relative;padding-left:24px;}
+.timeline::before{content:'';position:absolute;left:6px;top:6px;bottom:6px;width:1px;background:var(--border2);}
+.tl-item{position:relative;margin-bottom:20px;}
+.tl-item::before{content:'';position:absolute;left:-20px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);}
+.tl-week{font-family:var(--mono);font-size:9px;color:var(--green);margin-bottom:2px;text-transform:uppercase;letter-spacing:1px;}
+.tl-title{font-size:14px;font-weight:600;color:var(--text-bright);}
+.tl-body{font-size:12px;color:var(--text-dim);margin-top:3px;}
+
+/* PARTS LIST */
+.parts-list{list-style:none;}
+.parts-list li{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border);gap:12px;font-size:12px;}
+.parts-list li:last-child{border-bottom:none;}
+.pi-name{color:var(--text-bright);flex-shrink:0;}
+.pi-spec{color:var(--text-dim);font-family:var(--mono);font-size:10px;flex:1;padding:0 12px;}
+.pi-qty{color:var(--green);font-family:var(--mono);font-size:10px;white-space:nowrap;}
+.pi-qty.dyn{color:var(--amber);}
+
+/* SEED DATABASE */
+.seed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
+.seed-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;}
+.seed-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:0;transition:opacity 0.2s;}
+.seed-card.indica::before{background:var(--purple);}
+.seed-card.sativa::before{background:var(--green);}
+.seed-card.hybrid::before{background:var(--amber);}
+.seed-card.auto::before{background:var(--blue);}
+.seed-card:hover{border-color:rgba(0,255,135,0.2);transform:translateY(-1px);}
+.seed-card:hover::before{opacity:1;}
+.seed-card.selected{border-color:var(--green);background:var(--bg3);}
+.seed-card.selected::before{opacity:1;}
+.seed-type-badge{font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:2px;display:inline-block;margin-bottom:8px;}
+.badge-indica{background:rgba(192,132,252,0.15);color:var(--purple);border:1px solid rgba(192,132,252,0.3);}
+.badge-sativa{background:rgba(0,255,135,0.1);color:var(--green);border:1px solid rgba(0,255,135,0.2);}
+.badge-hybrid{background:rgba(255,179,71,0.1);color:var(--amber);border:1px solid rgba(255,179,71,0.2);}
+.badge-auto{background:rgba(79,195,247,0.1);color:var(--blue);border:1px solid rgba(79,195,247,0.2);}
+.seed-name{font-size:15px;font-weight:600;color:var(--text-bright);margin-bottom:4px;}
+.seed-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:10px;}
+.seed-meta-item{font-family:var(--mono);font-size:9px;}
+.seed-meta-label{color:var(--text-dim);}
+.seed-meta-val{color:var(--text-bright);}
+.seed-bar{height:3px;background:var(--border2);border-radius:2px;margin-top:3px;overflow:hidden;}
+.seed-bar-fill{height:100%;border-radius:2px;background:var(--green);transition:width 0.3s;}
+.seed-notes{font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.5;}
+.seed-filters{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+.filter-btn{font-family:var(--mono);font-size:10px;padding:5px 12px;border:1px solid var(--border2);background:transparent;color:var(--text-dim);border-radius:2px;cursor:pointer;transition:all 0.15s;}
+.filter-btn:hover,.filter-btn.active{color:var(--green);border-color:var(--green);background:rgba(0,255,135,0.05);}
+.seed-search{width:100%;background:var(--bg2);border:1px solid var(--border2);color:var(--text-bright);padding:10px 14px;font-family:var(--mono);font-size:11px;border-radius:var(--radius);outline:none;margin-bottom:16px;}
+.seed-search:focus{border-color:var(--green);}
+.selected-seeds-panel{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:16px;margin-bottom:24px;}
+.selected-seeds-panel h4{font-family:var(--mono);font-size:10px;color:var(--green);margin-bottom:10px;text-transform:uppercase;letter-spacing:1px;}
+.selected-list{display:flex;gap:8px;flex-wrap:wrap;}
+.selected-tag{background:rgba(0,255,135,0.1);border:1px solid rgba(0,255,135,0.3);color:var(--green);font-family:var(--mono);font-size:10px;padding:3px 10px;border-radius:2px;display:flex;align-items:center;gap:6px;}
+.selected-tag button{background:none;border:none;color:var(--green);cursor:pointer;font-size:14px;line-height:1;padding:0;}
+
+/* ENVIRONMENT PANEL */
+.env-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;}
+.env-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;}
+.env-stage{font-family:var(--mono);font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;}
+.env-param{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.env-param:last-child{border-bottom:none;}
+.env-key{color:var(--text-dim);}
+.env-val{font-family:var(--mono);color:var(--green);font-size:11px;}
+
+/* VPD TABLE */
+.vpd-table{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.vpd-row{display:grid;grid-template-columns:120px 1fr 1fr 1fr 1fr 1fr;border-bottom:1px solid var(--border);}
+.vpd-row:last-child{border-bottom:none;}
+.vpd-cell{padding:8px 10px;font-family:var(--mono);font-size:10px;}
+.vpd-header .vpd-cell{background:var(--bg3);color:var(--green);font-size:9px;text-transform:uppercase;letter-spacing:1px;}
+.vpd-cell.optimal{background:rgba(0,255,135,0.08);color:var(--green);}
+.vpd-cell.good{background:rgba(255,179,71,0.06);color:var(--amber);}
+.vpd-cell.danger{background:rgba(255,79,79,0.06);color:var(--red);}
+
+/* LEGAL STATUS */
+.legal-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+.legal-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;}
+.legal-status{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:2px;display:inline-block;margin-bottom:8px;}
+.legal-ok{background:rgba(0,255,135,0.1);color:var(--green);border:1px solid rgba(0,255,135,0.2);}
+.legal-warn{background:rgba(255,179,71,0.1);color:var(--amber);border:1px solid rgba(255,179,71,0.2);}
+.legal-no{background:rgba(255,79,79,0.1);color:var(--red);border:1px solid rgba(255,79,79,0.2);}
+
+/* BUTTONS */
+.btn-secondary{background:transparent;border:1px solid var(--border2);color:var(--text-dim);font-family:var(--mono);font-size:10px;padding:6px 14px;border-radius:var(--radius);cursor:pointer;transition:all 0.15s;}
+.btn-secondary:hover{color:var(--green);border-color:var(--green);}
+.toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:20px;}
+
+/* WEEK TABLE */
+.week-table-wrap{overflow-x:auto;}
+.week-table{min-width:900px;}
+.week-table td,.week-table th{font-size:11px;padding:6px 10px;}
+
+/* FOOTER */
+footer{margin-top:48px;border-top:1px solid var(--border);padding:24px;font-family:var(--mono);font-size:10px;color:var(--text-dim);text-align:center;line-height:2;}
+
+@media(max-width:768px){
+  header{flex-wrap:wrap;height:auto;padding:10px 16px;gap:8px;}
+  .config-grid{grid-template-columns:1fr 1fr;}
+  .configurator{padding:20px 16px;}
+  .tabs-container{padding:0 16px;}
+  nav{display:none;}
+  .vpd-row{grid-template-columns:80px repeat(5,1fr);}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div>
+    <div class="logo">GROW OS</div>
+    <div class="logo-sub">6Phene Inc // Professional Cultivation System v2.0</div>
+  </div>
+  <div class="header-center">
+    <div>
+      <div class="plant-count-display" id="hdr-count">16</div>
+      <div class="plant-count-label">PLANTS</div>
+    </div>
+  </div>
+  <nav>
+    <a href="#" onclick="switchTab('configurator')">Config</a>
+    <a href="#" onclick="switchTab('seeds')">Seeds</a>
+    <a href="#" onclick="switchTab('space')">Space</a>
+    <a href="#" onclick="switchTab('lifecycle')">Lifecycle</a>
+    <a href="#" onclick="switchTab('environment')">Climate</a>
+    <a href="#" onclick="switchTab('nutrients')">Nutrients</a>
+    <a href="#" onclick="switchTab('automation')">Automation</a>
+    <a href="#" onclick="switchTab('harvest')">Harvest</a>
+    <a href="#" onclick="switchTab('diy')">DIY</a>
+    <a href="#" onclick="switchTab('bom')">BOM</a>
+    <a href="#" onclick="switchTab('legal')">Legal</a>
+  </nav>
+</header>
+
+<!-- METRICS BAR -->
+<div class="metrics-bar">
+  <div class="metrics-inner">
+    <div class="metric"><div class="metric-val" id="m-plants">16</div><div class="metric-label">PLANTS</div></div>
+    <div class="metric"><div class="metric-val dyn" id="m-tents">2</div><div class="metric-label">TENTS REQ.</div></div>
+    <div class="metric info"><div class="metric-val" id="m-sqft">64</div><div class="metric-label">TOTAL SQ FT</div></div>
+    <div class="metric"><div class="metric-val dyn" id="m-yield">1,200</div><div class="metric-label">EST. YIELD (g)</div></div>
+    <div class="metric warn"><div class="metric-val" id="m-watts">2,400</div><div class="metric-label">TOTAL WATTS</div></div>
+    <div class="metric"><div class="metric-val dyn" id="m-weeks">18</div><div class="metric-label">CYCLE WEEKS</div></div>
+    <div class="metric info"><div class="metric-val" id="m-res">200</div><div class="metric-label">RESERVOIR (L)</div></div>
+    <div class="metric"><div class="metric-val dyn" id="m-cost">4,200</div><div class="metric-label">EST. SETUP ($)</div></div>
+    <div class="metric warn"><div class="metric-val" id="m-power-mo">$95</div><div class="metric-label">POWER/MO (CAD)</div></div>
+  </div>
+</div>
+
+<!-- MAIN TABS -->
+<div class="tabs-container">
+  <div class="tabs-nav">
+    <button class="tab-btn active" onclick="switchTab('configurator')">CONFIGURATOR</button>
+    <button class="tab-btn" onclick="switchTab('seeds')">SEED DATABASE</button>
+    <button class="tab-btn" onclick="switchTab('space')">SPACE LAYOUT</button>
+    <button class="tab-btn" onclick="switchTab('lifecycle')">LIFECYCLE</button>
+    <button class="tab-btn" onclick="switchTab('environment')">ENVIRONMENT</button>
+    <button class="tab-btn" onclick="switchTab('nutrients')">NUTRIENTS</button>
+    <button class="tab-btn" onclick="switchTab('automation')">AUTOMATION</button>
+    <button class="tab-btn" onclick="switchTab('harvest')">HARVEST &amp; CURE</button>
+    <button class="tab-btn" onclick="switchTab('diy')">DIY BUILDS</button>
+    <button class="tab-btn" onclick="switchTab('bom')">BILL OF MATERIALS</button>
+    <button class="tab-btn" onclick="switchTab('legal')">LEGAL (CANADA)</button>
+  </div>
+
+  <!-- TAB: CONFIGURATOR -->
+  <div class="tab-content active" id="tab-configurator">
+    <div class="sec-head"><span class="sec-num">00</span><span class="sec-title">GROW CONFIGURATOR</span></div>
+    <p class="sec-desc">// Set your plant count and grow parameters — all sections update automatically</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:28px;">
+      <div class="card">
+        <div class="card-tag">Plant Count</div>
+        <label style="font-family:var(--mono);font-size:10px;color:var(--text-dim);display:block;margin-bottom:6px;">Drag to set number of plants (1-100)</label>
+        <input type="range" id="plant-slider" min="1" max="100" value="16" oninput="updateConfig()">
+        <div style="display:flex;justify-content:space-between;margin-top:4px;">
+          <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);">1</span>
+          <div style="text-align:center;"><div class="range-val" id="slider-val">16</div><div class="range-unit">PLANTS</div></div>
+          <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);">100</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:12px;">
+          <button class="filter-btn" onclick="setPlants(4)">4</button>
+          <button class="filter-btn" onclick="setPlants(8)">8</button>
+          <button class="filter-btn" onclick="setPlants(16)">16</button>
+          <button class="filter-btn" onclick="setPlants(32)">32</button>
+          <button class="filter-btn" onclick="setPlants(64)">64</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-tag">Growing Medium</div>
+        <select id="cfg-medium" onchange="updateConfig()">
+          <option value="coco">Coco Coir + Perlite (70/30)</option>
+          <option value="soil">Living Soil / Supersoil</option>
+          <option value="dwc">Deep Water Culture (DWC)</option>
+          <option value="nft">Nutrient Film Technique (NFT)</option>
+          <option value="ebb">Ebb &amp; Flow / Flood &amp; Drain</option>
+          <option value="aero">Aeroponics</option>
+        </select>
+        <div id="medium-desc" style="margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.6;"></div>
+      </div>
+      <div class="card">
+        <div class="card-tag">Grow Style</div>
+        <select id="cfg-style" onchange="updateConfig()">
+          <option value="perpetual">Perpetual Harvest (2-tent, continuous)</option>
+          <option value="batch">Batch Harvest (all at once)</option>
+          <option value="auto">Autoflower Rotation</option>
+          <option value="sog">Sea of Green (SOG)</option>
+          <option value="scrog">Screen of Green (SCROG)</option>
+        </select>
+        <div id="style-desc" style="margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.6;"></div>
+      </div>
+      <div class="card">
+        <div class="card-tag">Pot Size</div>
+        <select id="cfg-potsize" onchange="updateConfig()">
+          <option value="1">1 Gallon — Micro / SOG</option>
+          <option value="3">3 Gallon — Medium plants</option>
+          <option value="5" selected>5 Gallon — Standard (recommended)</option>
+          <option value="7">7 Gallon — Large plants</option>
+          <option value="10">10 Gallon — XL / mainline</option>
+          <option value="25">25 Gallon — Monster plants</option>
+        </select>
+        <div id="potsize-desc" style="margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.6;"></div>
+      </div>
+      <div class="card">
+        <div class="card-tag">Light Type</div>
+        <select id="cfg-light" onchange="updateConfig()">
+          <option value="led">LED Full-Spectrum (Quantum Board)</option>
+          <option value="hps">HPS / MH (High Pressure Sodium)</option>
+          <option value="cmh">CMH / LEC (Ceramic Metal Halide)</option>
+          <option value="t5">T5 Fluorescent (seedlings/clones only)</option>
+        </select>
+        <div id="light-desc" style="margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.6;"></div>
+      </div>
+      <div class="card">
+        <div class="card-tag">Experience Level</div>
+        <select id="cfg-level" onchange="updateConfig()">
+          <option value="beginner">Beginner — First grow</option>
+          <option value="intermediate" selected>Intermediate — 1-3 grows</option>
+          <option value="advanced">Advanced — Experienced grower</option>
+          <option value="commercial">Commercial — Large-scale operation</option>
+        </select>
+        <div id="level-desc" style="margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.6;"></div>
+      </div>
+    </div>
+    <div class="sec-head"><span class="sec-num">&rarr;</span><span class="sec-title" style="font-size:28px;">CALCULATED REQUIREMENTS</span></div>
+    <div id="calc-output"></div>
+  </div>
+
+  <!-- TAB: SEED DATABASE -->
+  <div class="tab-content" id="tab-seeds">
+    <div class="sec-head"><span class="sec-num">01</span><span class="sec-title">SEED DATABASE</span></div>
+    <p class="sec-desc">// 60+ professionally curated strains — click to select for your grow</p>
+    <div class="selected-seeds-panel" id="selected-seeds-panel" style="display:none;">
+      <h4>Selected Strains (<span id="selected-count">0</span>)</h4>
+      <div class="selected-list" id="selected-list"></div>
+    </div>
+    <input type="text" class="seed-search" id="seed-search" placeholder="Search strains, effects, flavors..." oninput="filterSeeds()">
+    <div class="seed-filters">
+      <button class="filter-btn active" onclick="filterByType('all',this)">All Strains</button>
+      <button class="filter-btn" onclick="filterByType('indica',this)">Indica</button>
+      <button class="filter-btn" onclick="filterByType('sativa',this)">Sativa</button>
+      <button class="filter-btn" onclick="filterByType('hybrid',this)">Hybrid</button>
+      <button class="filter-btn" onclick="filterByType('auto',this)">Autoflower</button>
+      <button class="filter-btn" onclick="filterByType('beginner',this)">Beginner Friendly</button>
+      <button class="filter-btn" onclick="filterByType('highyield',this)">High Yield</button>
+      <button class="filter-btn" onclick="filterByType('fast',this)">Fast Flower</button>
+      <button class="filter-btn" onclick="filterByType('medical',this)">Medical / CBD</button>
+    </div>
+    <div class="seed-grid" id="seed-grid"></div>
+  </div>
+
+  <!-- TAB: SPACE LAYOUT -->
+  <div class="tab-content" id="tab-space">
+    <div class="sec-head"><span class="sec-num">02</span><span class="sec-title">SPACE LAYOUT</span></div>
+    <p class="sec-desc">// Dynamic tent and room configuration based on your plant count</p>
+    <div id="space-output"></div>
+  </div>
+
+  <!-- TAB: LIFECYCLE -->
+  <div class="tab-content" id="tab-lifecycle">
+    <div class="sec-head"><span class="sec-num">03</span><span class="sec-title">GROW LIFECYCLE</span></div>
+    <p class="sec-desc">// Complete week-by-week schedule from seed to harvest</p>
+    <div id="lifecycle-output"></div>
+  </div>
+
+  <!-- TAB: ENVIRONMENT -->
+  <div class="tab-content" id="tab-environment">
+    <div class="sec-head"><span class="sec-num">04</span><span class="sec-title">ENVIRONMENT &amp; VPD</span></div>
+    <p class="sec-desc">// Target parameters per stage + Vapour Pressure Deficit chart</p>
+    <div id="environment-output"></div>
+  </div>
+
+  <!-- TAB: NUTRIENTS -->
+  <div class="tab-content" id="tab-nutrients">
+    <div class="sec-head"><span class="sec-num">05</span><span class="sec-title">NUTRIENT PROGRAM</span></div>
+    <p class="sec-desc">// Feed schedule, deficiency guide, reservoir management</p>
+    <div id="nutrients-output"></div>
+  </div>
+
+  <!-- TAB: AUTOMATION -->
+  <div class="tab-content" id="tab-automation">
+    <div class="sec-head"><span class="sec-num">06</span><span class="sec-title">AUTOMATION STACK</span></div>
+    <p class="sec-desc">// Home Assistant integration, wiring schematics, controller config</p>
+    <div id="automation-output"></div>
+  </div>
+
+  <!-- TAB: HARVEST -->
+  <div class="tab-content" id="tab-harvest">
+    <div class="sec-head"><span class="sec-num">07</span><span class="sec-title">HARVEST &amp; CURE</span></div>
+    <p class="sec-desc">// Trichome guide, dry process, cure protocol, post-processing</p>
+    <div id="harvest-output"></div>
+  </div>
+
+  <!-- TAB: DIY BUILDS -->
+  <div class="tab-content" id="tab-diy">
+    <div class="sec-head"><span class="sec-num">08</span><span class="sec-title">DIY BUILDS</span></div>
+    <p class="sec-desc">// Build everything yourself — LED panels, irrigation, extractors</p>
+    <div id="diy-output"></div>
+  </div>
+
+  <!-- TAB: BOM -->
+  <div class="tab-content" id="tab-bom">
+    <div class="sec-head"><span class="sec-num">09</span><span class="sec-title">BILL OF MATERIALS</span></div>
+    <p class="sec-desc">// Complete scaled parts list with Canadian pricing</p>
+    <div id="bom-output"></div>
+  </div>
+
+  <!-- TAB: LEGAL -->
+  <div class="tab-content" id="tab-legal">
+    <div class="sec-head"><span class="sec-num">10</span><span class="sec-title">LEGAL FRAMEWORK</span></div>
+    <p class="sec-desc">// Canadian federal + provincial limits, licensing overview</p>
+    <div id="legal-output"></div>
+  </div>
+
+</div>
+
+<footer>
+  6Phene Inc // Grow OS v2.0 // Professional Cannabis Cultivation Reference // Canada Only // Always verify current laws at canada.ca/cannabis
+  <br>Built for educational purposes. Comply with all applicable federal, provincial, and municipal laws.
+</footer>
+
+<script>
+const SEEDS=[{name:"Northern Lights",type:"indica",thc:"18-22%",cbd:"<1%",flower:"7-8w",yield:"450-500",height:"Medium",difficulty:"Easy",tags:["beginner","indoor","fast"],flavors:"Pine, earthy, sweet",effects:"Deep relaxation, sleep, pain relief",notes:"Classic strain, extremely forgiving, short internodes perfect for tents",bank:"True North Seed Bank"},{name:"Granddaddy Purple",type:"indica",thc:"20-27%",cbd:"<1%",flower:"8-9w",yield:"500-600",height:"Medium",difficulty:"Easy",tags:["beginner","highyield"],flavors:"Grape, berry, earthy",effects:"Heavy body, euphoric, sleep",notes:"Beautiful purple coloration in late flower, beginner friendly",bank:"True North Seed Bank"},{name:"Purple Kush",type:"indica",thc:"22-25%",cbd:"<1%",flower:"8w",yield:"400-450",height:"Short",difficulty:"Easy",tags:["beginner","fast","medical"],flavors:"Sweet, grape, floral",effects:"Full body relaxation, pain, insomnia",notes:"One of the purest indicas, stays compact and manageable",bank:"BC Seeds"},{name:"OG Kush",type:"indica",thc:"20-26%",cbd:"<1%",flower:"8-9w",yield:"450-500",height:"Medium",difficulty:"Intermediate",tags:["medical"],flavors:"Fuel, lemon, pine",effects:"Euphoric, relaxing, creative",notes:"Legend strain, sensitive to overfeeding but massive resin production",bank:"True North Seed Bank"},{name:"Bubba Kush",type:"indica",thc:"17-22%",cbd:"<1%",flower:"8-9w",yield:"400-450",height:"Short",difficulty:"Easy",tags:["beginner","medical","fast"],flavors:"Coffee, chocolate, hash",effects:"Heavy sedation, appetite, pain",notes:"Extremely compact. Great for small tents. Natural resistance to mold",bank:"Seedsman"},{name:"Death Star",type:"indica",thc:"22-27%",cbd:"<1%",flower:"9w",yield:"450-500",height:"Medium",difficulty:"Intermediate",tags:["medical"],flavors:"Diesel, skunk, sweet",effects:"Couch-lock, sedative, stress relief",notes:"High resin, great for concentrate production",bank:"BC Seeds"},{name:"Critical Mass",type:"indica",thc:"19-22%",cbd:"5%",flower:"6-8w",yield:"600-750",height:"Medium",difficulty:"Easy",tags:["beginner","highyield","fast","medical"],flavors:"Sweet, earthy, citrus",effects:"Relaxing, body, uplifting",notes:"One of the highest yielding indicas. Short flower time. CBD variant available",bank:"True North Seed Bank"},{name:"Blueberry",type:"indica",thc:"20%",cbd:"<1%",flower:"8-9w",yield:"400-500",height:"Short",difficulty:"Easy",tags:["beginner"],flavors:"Blueberry, sweet, vanilla",effects:"Euphoric, relaxed, happy",notes:"DJ Short's masterpiece. Excellent terpene profile, beautiful coloration",bank:"True North Seed Bank"},{name:"Jack Herer",type:"sativa",thc:"18-24%",cbd:"<1%",flower:"10-11w",yield:"450-500",height:"Tall",difficulty:"Intermediate",tags:["medical"],flavors:"Pine, spice, wood",effects:"Creative, energetic, focused",notes:"Stretches a lot in flower — train early. Outstanding medical reputation",bank:"Seedsman"},{name:"Durban Poison",type:"sativa",thc:"20-26%",cbd:"<1%",flower:"9w",yield:"400-450",height:"Tall",difficulty:"Intermediate",tags:["fast"],flavors:"Anise, sweet, pine",effects:"Energetic, focused, uplifting",notes:"Surprisingly fast for a pure sativa. Great for daytime use",bank:"True North Seed Bank"},{name:"Green Crack",type:"sativa",thc:"21-25%",cbd:"<1%",flower:"8-9w",yield:"500-600",height:"Medium-Tall",difficulty:"Easy",tags:["beginner","highyield"],flavors:"Mango, citrus, fruity",effects:"Energetic, focused, euphoric",notes:"Deceptively easy to grow for a sativa. One of the best daytime strains",bank:"True North Seed Bank"},{name:"Strawberry Cough",type:"sativa",thc:"18-26%",cbd:"<1%",flower:"9w",yield:"400-500",height:"Tall",difficulty:"Intermediate",tags:[],flavors:"Strawberry, berry, sweet",effects:"Euphoric, uplifting, social",notes:"Extraordinary flavor. Tall growth — SCROG highly recommended",bank:"BC Seeds"},{name:"Super Lemon Haze",type:"sativa",thc:"22-25%",cbd:"<1%",flower:"9-10w",yield:"600-800",height:"Tall",difficulty:"Intermediate",tags:["highyield"],flavors:"Lemon, citrus, sweet",effects:"Energetic, euphoric, creative",notes:"Multiple Cannabis Cup winner. Excellent yield potential",bank:"True North Seed Bank"},{name:"Amnesia Haze",type:"sativa",thc:"22-25%",cbd:"<1%",flower:"10-11w",yield:"600-700",height:"Tall",difficulty:"Intermediate",tags:["highyield"],flavors:"Citrus, earthy, fresh",effects:"Uplifting, euphoric, creative",notes:"Cup winner. Long flower time but worth it. Heavy feeder",bank:"Seedsman"},{name:"Sour Diesel",type:"sativa",thc:"22-26%",cbd:"<1%",flower:"10-11w",yield:"450-500",height:"Tall",difficulty:"Advanced",tags:["medical"],flavors:"Diesel, pungent, citrus",effects:"Energetic, uplifting, cerebral",notes:"Strong odor — ensure carbon filter capacity. Finicky feeder but legendary",bank:"BC Seeds"},{name:"Trainwreck",type:"sativa",thc:"20-26%",cbd:"<1%",flower:"9-10w",yield:"500-600",height:"Tall",difficulty:"Intermediate",tags:[],flavors:"Pine, lemon, spice",effects:"Euphoric, creative, focused",notes:"Fast onset. Great resin production. Watch for mold in dense colas",bank:"Seedsman"},{name:"Wedding Cake",type:"hybrid",thc:"25-27%",cbd:"<1%",flower:"8-9w",yield:"500-600",height:"Medium",difficulty:"Easy",tags:["beginner","highyield"],flavors:"Vanilla, cake, sweet",effects:"Relaxing, euphoric, uplifting",notes:"Extremely popular. Very forgiving in terms of nutrient sensitivity",bank:"True North Seed Bank"},{name:"Gorilla Glue #4",type:"hybrid",thc:"26-30%",cbd:"<1%",flower:"8-9w",yield:"550-650",height:"Medium",difficulty:"Easy",tags:["beginner","highyield"],flavors:"Chocolate, diesel, pine",effects:"Heavy relaxation, euphoric, creative",notes:"Legendary resin production. Extremely sticky. Excellent for extracts",bank:"True North Seed Bank"},{name:"Blue Dream",type:"hybrid",thc:"21-24%",cbd:"2%",flower:"9-10w",yield:"500-600",height:"Tall",difficulty:"Easy",tags:["beginner","highyield","medical"],flavors:"Berry, blueberry, sweet",effects:"Euphoric, relaxing, creative",notes:"Most popular strain in North America. Extremely mold-resistant",bank:"True North Seed Bank"},{name:"White Widow",type:"hybrid",thc:"20-25%",cbd:"<1%",flower:"8w",yield:"450-500",height:"Medium",difficulty:"Easy",tags:["beginner","fast"],flavors:"Earthy, wood, pine",effects:"Euphoric, energetic, relaxing",notes:"One of the most reliable strains ever bred. Forgiving and consistent",bank:"True North Seed Bank"},{name:"Girl Scout Cookies",type:"hybrid",thc:"25-28%",cbd:"<1%",flower:"9-10w",yield:"400-500",height:"Medium",difficulty:"Intermediate",tags:["medical"],flavors:"Sweet, earthy, cherry",effects:"Euphoric, happy, relaxed",notes:"Top-shelf potency. Lower yield but insane bag appeal and effect",bank:"Seedsman"},{name:"Gelato",type:"hybrid",thc:"26-28%",cbd:"<1%",flower:"8-9w",yield:"450-550",height:"Medium",difficulty:"Intermediate",tags:[],flavors:"Sweet, dessert, fruity",effects:"Euphoric, creative, relaxed",notes:"Beautiful aesthetics, superb terpene profile. Sensitive to overwatering",bank:"True North Seed Bank"},{name:"Runtz",type:"hybrid",thc:"24-29%",cbd:"<1%",flower:"8-9w",yield:"450-500",height:"Medium",difficulty:"Intermediate",tags:[],flavors:"Candy, fruity, sweet",effects:"Euphoric, happy, relaxed",notes:"Premium bag appeal. Purple hues common. Strong market demand",bank:"BC Seeds"},{name:"Mimosa",type:"hybrid",thc:"22-30%",cbd:"<1%",flower:"9w",yield:"450-550",height:"Medium-Tall",difficulty:"Intermediate",tags:[],flavors:"Citrus, orange, tropical",effects:"Uplifting, energetic, focused",notes:"Stunning orange terpene profile. Daytime-dominant hybrid",bank:"Seedsman"},{name:"Zkittlez",type:"hybrid",thc:"23-23%",cbd:"<1%",flower:"8-9w",yield:"450-500",height:"Medium",difficulty:"Easy",tags:["beginner"],flavors:"Grape, berry, tropical",effects:"Happy, relaxed, uplifting",notes:"Outstanding flavor complexity. Dense, colorful buds",bank:"True North Seed Bank"},{name:"Mac 1",type:"hybrid",thc:"23-25%",cbd:"<1%",flower:"9w",yield:"400-500",height:"Medium",difficulty:"Advanced",tags:[],flavors:"Creamy, floral, citrus",effects:"Euphoric, happy, creative",notes:"Premium craft strain. Demanding feeder but exceptional results",bank:"BC Seeds"},{name:"Dosidos",type:"hybrid",thc:"25-30%",cbd:"<1%",flower:"8-9w",yield:"450-550",height:"Short-Medium",difficulty:"Intermediate",tags:[],flavors:"Lime, mint, floral",effects:"Deeply relaxed, euphoric, creative",notes:"Heavy resin production. Stays relatively compact. Great for SCROG",bank:"Seedsman"},{name:"Cereal Milk",type:"hybrid",thc:"23-26%",cbd:"<1%",flower:"8-9w",yield:"400-480",height:"Medium",difficulty:"Intermediate",tags:[],flavors:"Creamy, sweet, fruity",effects:"Balanced, euphoric, relaxed",notes:"Trendy craft genetics. Exceptional flavor profile",bank:"BC Seeds"},{name:"Gary Payton",type:"hybrid",thc:"25-30%",cbd:"<1%",flower:"9w",yield:"450-500",height:"Medium",difficulty:"Advanced",tags:[],flavors:"Gas, spice, sweet",effects:"Cerebral, energetic, euphoric",notes:"Extremely high potency. Heavy feeder. Strong structure",bank:"BC Seeds"},{name:"Ice Cream Cake",type:"hybrid",thc:"23-25%",cbd:"<1%",flower:"8w",yield:"450-550",height:"Short-Medium",difficulty:"Easy",tags:["beginner","fast"],flavors:"Vanilla, creamy, sweet",effects:"Relaxed, happy, sleepy",notes:"Dense frosty buds. Compact growth pattern ideal for tents",bank:"True North Seed Bank"},{name:"Tropicana Cookies",type:"hybrid",thc:"22-25%",cbd:"<1%",flower:"9w",yield:"450-500",height:"Medium",difficulty:"Intermediate",tags:[],flavors:"Orange, citrus, tangy",effects:"Uplifting, creative, focused",notes:"Vibrant orange trichomes. Citrus terp profile intense",bank:"Seedsman"},{name:"Auto Northern Lights",type:"auto",thc:"18-20%",cbd:"<1%",flower:"8-9w total",yield:"350-450",height:"Short",difficulty:"Easy",tags:["beginner","fast","auto"],flavors:"Pine, earthy, sweet",effects:"Relaxing, sleepy, pain relief",notes:"Most reliable autoflower available. 75 days seed to harvest",bank:"True North Seed Bank"},{name:"Auto Blue Dream",type:"auto",thc:"17-22%",cbd:"1%",flower:"9-10w total",yield:"400-500",height:"Medium",difficulty:"Easy",tags:["beginner","auto","highyield"],flavors:"Berry, sweet, fruity",effects:"Euphoric, uplifting, creative",notes:"One of the highest-yielding autos. Very forgiving",bank:"True North Seed Bank"},{name:"Gorilla Glue Auto",type:"auto",thc:"24-26%",cbd:"<1%",flower:"9-10w total",yield:"400-500",height:"Medium",difficulty:"Easy",tags:["beginner","auto"],flavors:"Pine, chocolate, diesel",effects:"Heavy relaxation, euphoric",notes:"High potency for autoflower. Excellent resin production",bank:"Seedsman"},{name:"Critical Auto",type:"auto",thc:"14-18%",cbd:"<1%",flower:"7-8w total",yield:"500-600",height:"Short",difficulty:"Easy",tags:["beginner","fast","auto","highyield"],flavors:"Sweet, earthy, citrus",effects:"Relaxed, happy, hungry",notes:"Fastest high-yield autoflower. 65 days",bank:"True North Seed Bank"},{name:"Auto Gelato",type:"auto",thc:"20-26%",cbd:"<1%",flower:"9-10w total",yield:"400-450",height:"Medium",difficulty:"Intermediate",tags:["auto"],flavors:"Sweet, fruity, dessert",effects:"Balanced euphoria, relaxed",notes:"High-quality genetics in auto format. Impressive potency",bank:"Seedsman"},{name:"Wedding Cake Auto",type:"auto",thc:"22-25%",cbd:"<1%",flower:"9-10w total",yield:"450-500",height:"Medium",difficulty:"Easy",tags:["beginner","auto","highyield"],flavors:"Vanilla, sweet, earthy",effects:"Relaxing, euphoric, happy",notes:"Premium auto with excellent bag appeal. Beginner friendly",bank:"True North Seed Bank"},{name:"Auto White Widow",type:"auto",thc:"18-22%",cbd:"<1%",flower:"8-9w total",yield:"350-450",height:"Short",difficulty:"Easy",tags:["beginner","fast","auto"],flavors:"Earthy, wood, pine",effects:"Euphoric, relaxing, energetic",notes:"Classic genetics in auto format. Very reliable",bank:"True North Seed Bank"},{name:"Bruce Banner Auto",type:"auto",thc:"25-27%",cbd:"<1%",flower:"9-10w total",yield:"450-550",height:"Medium",difficulty:"Intermediate",tags:["auto","highyield"],flavors:"Diesel, sweet, berry",effects:"Intense euphoria, creative, happy",notes:"One of the strongest autoflowers",bank:"Seedsman"},{name:"Zkittlez Auto",type:"auto",thc:"18-22%",cbd:"<1%",flower:"8-9w total",yield:"400-450",height:"Short",difficulty:"Easy",tags:["beginner","auto"],flavors:"Grape, tropical, candy",effects:"Happy, relaxed, uplifting",notes:"Outstanding flavor in compact package. Great for small tents",bank:"True North Seed Bank"},{name:"FastBuds Mimosa",type:"auto",thc:"22-24%",cbd:"<1%",flower:"9w total",yield:"500-600",height:"Medium",difficulty:"Easy",tags:["auto","highyield"],flavors:"Orange, citrus, tropical",effects:"Energetic, focused, uplifting",notes:"Top-performing auto. 70 days, excellent quality",bank:"FastBuds Canada"},{name:"Charlotte's Web",type:"hybrid",thc:"<1%",cbd:"20%",flower:"8-9w",yield:"350-450",height:"Tall",difficulty:"Intermediate",tags:["medical","beginner"],flavors:"Earthy, woody, herbal",effects:"Anti-anxiety, anti-epileptic, non-psychoactive",notes:"The strain that started the CBD revolution",bank:"True North Seed Bank"},{name:"ACDC",type:"hybrid",thc:"1-6%",cbd:"20%",flower:"9-10w",yield:"350-450",height:"Tall",difficulty:"Intermediate",tags:["medical"],flavors:"Pine, earthy, woody",effects:"Clear-headed, pain relief, anti-anxiety",notes:"20:1 CBD:THC ratio. Excellent medical strain",bank:"Seedsman"},{name:"Harlequin",type:"sativa",thc:"10%",cbd:"15%",flower:"8-9w",yield:"400-500",height:"Tall",difficulty:"Intermediate",tags:["medical"],flavors:"Mango, sweet, earthy",effects:"Alert, focused, mild body relief",notes:"5:2 CBD:THC ratio. Functional medical use",bank:"True North Seed Bank"},{name:"CBD Critical Mass",type:"indica",thc:"5%",cbd:"5%",flower:"6-8w",yield:"600-750",height:"Medium",difficulty:"Easy",tags:["beginner","medical","fast","highyield"],flavors:"Sweet, citrus, earthy",effects:"Balanced, mild relaxation, anti-inflammatory",notes:"1:1 ratio. Fast flowering, massive yield",bank:"True North Seed Bank"},{name:"Ringo's Gift",type:"hybrid",thc:"1%",cbd:"24%",flower:"9-10w",yield:"350-450",height:"Medium-Tall",difficulty:"Intermediate",tags:["medical"],flavors:"Pine, sage, earthy",effects:"Anti-seizure, pain, anti-inflammatory",notes:"Among the highest CBD strains available",bank:"BC Seeds"},{name:"Cannatonic",type:"hybrid",thc:"6%",cbd:"17%",flower:"8-9w",yield:"400-480",height:"Medium",difficulty:"Easy",tags:["beginner","medical"],flavors:"Earthy, pine, citrus",effects:"Relaxed, uplifting, focused pain relief",notes:"Classic CBD medical strain. Consistent expression",bank:"True North Seed Bank"},{name:"Bruce Banner #3",type:"hybrid",thc:"28-30%",cbd:"<1%",flower:"9-10w",yield:"500-600",height:"Tall",difficulty:"Advanced",tags:["highyield"],flavors:"Diesel, sweet, floral",effects:"Intense euphoria, creative, energetic",notes:"Among the strongest strains tested. Heavy feeder",bank:"Seedsman"},{name:"Godfather OG",type:"indica",thc:"28-34%",cbd:"<1%",flower:"8-9w",yield:"500-600",height:"Medium",difficulty:"Advanced",tags:[],flavors:"Grape, pine, earthy",effects:"Extreme sedation, euphoria, pain",notes:"One of the highest THC strains ever",bank:"BC Seeds"},{name:"Chemdog",type:"hybrid",thc:"26-32%",cbd:"<1%",flower:"9-10w",yield:"450-550",height:"Medium-Tall",difficulty:"Advanced",tags:[],flavors:"Diesel, chemical, pine",effects:"Cerebral, euphoric, relaxing",notes:"Genetic origin of many great strains. Strong pungent odor",bank:"Seedsman"},{name:"Biscotti",type:"indica",thc:"25-28%",cbd:"<1%",flower:"8-9w",yield:"400-500",height:"Medium",difficulty:"Intermediate",tags:[],flavors:"Cookie, sweet, diesel",effects:"Euphoric, relaxed, creative",notes:"Premium craft genetics. Dense resinous buds",bank:"BC Seeds"},{name:"Permanent Marker",type:"hybrid",thc:"28-32%",cbd:"<1%",flower:"9w",yield:"400-500",height:"Medium",difficulty:"Advanced",tags:[],flavors:"Gas, floral, sweet",effects:"Euphoric, intense, relaxed",notes:"Ultra-premium genetics. Requires experienced feeding",bank:"BC Seeds"},{name:"Jealousy",type:"hybrid",thc:"25-30%",cbd:"<1%",flower:"8-9w",yield:"450-550",height:"Medium",difficulty:"Intermediate",tags:[],flavors:"Creamy, sweet, earthy",effects:"Balanced euphoria, happy, relaxed",notes:"Currently trending genetics. Exceptional flavor and potency",bank:"True North Seed Bank"},{name:"BC Big Bud",type:"indica",thc:"17-20%",cbd:"<1%",flower:"8-9w",yield:"600-800",height:"Tall",difficulty:"Easy",tags:["beginner","highyield"],flavors:"Sweet, fruity, mild",effects:"Relaxed, happy, euphoric",notes:"Classic Canadian commercial strain. Bred for yield",bank:"BC Seeds"},{name:"Shishkaberry",type:"indica",thc:"18-22%",cbd:"<1%",flower:"8w",yield:"500-600",height:"Medium",difficulty:"Easy",tags:["beginner","fast"],flavors:"Berry, grape, sweet",effects:"Body relaxation, happy, sleepy",notes:"Classic BC genetics. Extremely cold-hardy",bank:"BC Seeds"},{name:"Quebec Gold",type:"sativa",thc:"18-22%",cbd:"<1%",flower:"9w",yield:"450-550",height:"Tall",difficulty:"Intermediate",tags:[],flavors:"Citrus, tropical, sweet",effects:"Energetic, uplifting, creative",notes:"Quebec-bred sativa adapted for Canadian climates",bank:"True North Seed Bank"}];
+
+let state={plants:16,medium:'coco',style:'perpetual',potSize:5,light:'led',level:'intermediate',selectedSeeds:[]};
+let currentFilter='all',currentSearch='';
+
+function calcMetrics(p){const sqft=state.style==='sog'?1:state.potSize<=3?2:state.potSize<=5?4:6;const t=p*sqft;const ts=16;const tents=Math.ceil(t/(ts*(state.style==='perpetual'?0.5:1)));const wpf=state.light==='hps'?50:state.light==='cmh'?40:35;const w=Math.round(t*wpf/100)*100;const ypp=state.style==='sog'?25:state.potSize<=3?50:state.potSize<=5?75:120;const y=p*ypp;const r=Math.ceil(p*10/50)*50;const wk=state.style==='auto'?10:18;const c=800+p*120+(tents*400)+(w*0.8);const pm=Math.round(w*18*30/1000*0.14);return{tents,totalSqft:t,totalWatts:w,estYield:y,resVol:r,weeks:wk,baseCost:Math.round(c),powerMo:pm}}
+
+function updateConfig(){const p=parseInt(document.getElementById('plant-slider').value);state.plants=p;state.medium=document.getElementById('cfg-medium').value;state.style=document.getElementById('cfg-style').value;state.potSize=parseInt(document.getElementById('cfg-potsize').value);state.light=document.getElementById('cfg-light').value;state.level=document.getElementById('cfg-level').value;document.getElementById('slider-val').textContent=p;document.getElementById('hdr-count').textContent=p;const m=calcMetrics(p);document.getElementById('m-plants').textContent=p;document.getElementById('m-tents').textContent=m.tents;document.getElementById('m-sqft').textContent=m.totalSqft;document.getElementById('m-yield').textContent=m.estYield.toLocaleString();document.getElementById('m-watts').textContent=m.totalWatts.toLocaleString();document.getElementById('m-weeks').textContent=m.weeks;document.getElementById('m-res').textContent=m.resVol;document.getElementById('m-cost').textContent=m.baseCost.toLocaleString();document.getElementById('m-power-mo').textContent='$'+m.powerMo;const md={coco:'Fastest growth, best control, near-hydroponic results. Top feed or AutoPot compatible. Requires Cal-Mag. pH 5.8-6.2.',soil:'Most forgiving. Use living supersoil for hands-off grows. pH 6.0-6.8. Slower but complex terpene profiles.',dwc:'Fastest growth of any medium. Roots submerged in oxygenated nutrient solution. High maintenance.',nft:'Thin film of nutrients over roots. Efficient water use. Requires precise pump timing.',ebb:'Periodic flood/drain cycles. Very scalable. Reservoir management critical.',aero:'Roots suspended in air, misted with nutrients. Fastest growth possible. Complex to build.'};const sd={perpetual:'Two-tent system: Tent A (veg, 18/6) + Tent B (flower, 12/12). Continuous harvests every 8-10 weeks.',batch:'All plants enter and exit together. Simpler management, single large harvest.',auto:'Autoflowering varieties only. No light schedule flip needed. 70-90 days seed to harvest.',sog:'Many small plants in 1-2 gal pots. 1 plant per sq ft. Fast cycles.',scrog:'Net stretched at canopy height. Branches woven through net. Best g/watt.'};const ps={1:'SOG-style micro pots. 20-30g/plant.',3:'Medium plants. 50-70g/plant.',5:'Standard size. 60-100g/plant. Best all-around.',7:'Large plants with LST/topping. 100-150g/plant.',10:'XL plants, mainline training. 150-250g/plant.',25:'Monster plants. 300-600g+/plant.'};const ld={led:'Best efficiency (2.5-3.5 umol/J). Lowest heat, full spectrum. Quantum board recommended.',hps:'Proven technology. Higher heat and electricity. Bulbs replace every 1-2 seasons.',cmh:'Best spectrum (closest to sunlight). Moderate efficiency. Good middle ground.',t5:'Only for seedlings and clones. Insufficient for mature plants.'};const lv={beginner:'Start with feminized seeds, 5-gal fabric pots, coco/perlite, and pre-mixed nutrients.',intermediate:'Comfortable with pH/EC monitoring, LST training, and environmental control.',advanced:'VPD monitoring, CO2 supplementation, advanced training. Optimize every variable.',commercial:'Full environmental controllers, automated dosing, HVAC design, SOP documentation.'};document.getElementById('medium-desc').textContent=md[state.medium]||'';document.getElementById('style-desc').textContent=sd[state.style]||'';document.getElementById('potsize-desc').textContent=ps[state.potSize]||'';document.getElementById('light-desc').textContent=ld[state.light]||'';document.getElementById('level-desc').textContent=lv[state.level]||'';renderCalcOutput(p,m);renderSpaceOutput(p,m);renderBOM(p,m)}
+
+function setPlants(n){document.getElementById('plant-slider').value=n;updateConfig()}
+
+function getTentConfig(p){if(p<=4)return{size:'4x4 ft (single tent)',layout:'Single tent, veg + flower same space',leds:'1 x HLG 350R'};if(p<=8)return{size:'4x4 ft (x2)',layout:'Tent A: veg, Tent B: flower',leds:'1 x HLG 350R per tent'};if(p<=16)return{size:'4x4 ft (x2) or 4x8 ft (x1)',layout:'Perpetual: split veg/flower',leds:'1 x HLG 650R per 4x4'};if(p<=24)return{size:'4x8 ft (x2)',layout:'Perpetual: 12 veg / 12 flower',leds:'2 x HLG 650R per tent'};if(p<=36)return{size:'5x10 ft (x2)',layout:'Perpetual: 18 veg / 18 flower',leds:'3 x HLG 650R per tent'};if(p<=50)return{size:'10x10 ft (x2)',layout:'Dedicated veg room + flower room',leds:'4 x HLG 650R per room'};if(p<=75)return{size:'10x20 ft rooms',layout:'Commercial veg/flower rooms',leds:'6-8 x HLG 1000R'};return{size:'20x20 ft+ commercial rooms',layout:'Full commercial facility design required',leds:'Custom fixture layout'}}
+
+function renderCalcOutput(p,m){const legal=p<=4?'<span style="color:var(--green)">Within personal legal limit (4 plants)</span>':'<span style="color:var(--amber)">Exceeds personal 4-plant household limit — requires Health Canada license</span>';const tc=getTentConfig(p);document.getElementById('calc-output').innerHTML=`<div class="callout ${p>4?'warn':''}"><strong>Legal Status:</strong> ${legal}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:20px;"><div class="card"><div class="card-tag">Space Required</div><div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:2.2;"><div>Total canopy: <span style="color:var(--green)">${m.totalSqft} sq ft</span></div><div>Tents: <span style="color:var(--amber)">${m.tents} x ${tc.size}</span></div><div>Layout: <span style="color:var(--text-bright)">${tc.layout}</span></div></div></div><div class="card"><div class="card-tag">Power & Lighting</div><div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:2.2;"><div>Total draw: <span style="color:var(--amber)">${m.totalWatts}W</span></div><div>Circuits: <span style="color:var(--green)">${Math.ceil(m.totalWatts/1800)} x 15A</span></div><div>LEDs: <span style="color:var(--text-bright)">${tc.leds}</span></div><div>Monthly power: <span style="color:var(--amber)">~$${m.powerMo} CAD</span></div></div></div><div class="card"><div class="card-tag">Yield Projection</div><div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:2.2;"><div>Per plant: <span style="color:var(--green)">${Math.round(m.estYield/p)}g</span></div><div>Per harvest: <span style="color:var(--green)">${m.estYield.toLocaleString()}g</span></div><div>Annual: <span style="color:var(--green)">${Math.round(m.estYield*52/10).toLocaleString()}g</span></div></div></div><div class="card"><div class="card-tag">Budget Estimate</div><div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:2.2;"><div>Setup: <span style="color:var(--amber)">~$${m.baseCost.toLocaleString()} CAD</span></div><div>DIY: <span style="color:var(--green)">~$${Math.round(m.baseCost*0.65).toLocaleString()} CAD</span></div><div>Monthly: <span style="color:var(--text-bright)">~$${m.powerMo+80} CAD</span></div></div></div></div>`}
+
+function renderSpaceOutput(p,m){const tc=getTentConfig(p);const cols=p<=4?2:p<=9?3:p<=16?4:p<=25?5:p<=36?6:p<=49?7:p<=64?8:10;let grid='<div style="display:inline-grid;grid-template-columns:repeat('+cols+',40px);gap:4px;margin-top:8px;">';for(let i=0;i<p;i++){const c=['#00ff87','#00c466','#00a050'][Math.floor(Math.random()*3)];grid+=`<div style="width:36px;height:36px;border-radius:50%;background:${c};display:flex;align-items:center;justify-content:center;font-size:9px;font-family:var(--mono);color:#050f05;font-weight:700;">${i+1}</div>`}grid+='</div>';document.getElementById('space-output').innerHTML=`<div class="callout info"><strong>Configuration for ${p} plants:</strong> ${tc.layout}. ${tc.size}. ${tc.leds}.</div><div class="sec-head" style="margin-top:28px;"><span class="sec-num">&rarr;</span><span class="sec-title" style="font-size:24px;">CANOPY GRID</span></div>${grid}<div style="font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:8px;">${p} plants — ${m.totalSqft} sqft canopy</div>`}
+
+function renderSeeds(){const grid=document.getElementById('seed-grid');let filtered=SEEDS.filter(s=>{const ms=!currentSearch||s.name.toLowerCase().includes(currentSearch)||s.flavors.toLowerCase().includes(currentSearch)||s.effects.toLowerCase().includes(currentSearch)||s.notes.toLowerCase().includes(currentSearch);const mt=currentFilter==='all'?true:currentFilter==='beginner'?s.tags.includes('beginner'):currentFilter==='highyield'?s.tags.includes('highyield'):currentFilter==='fast'?s.tags.includes('fast'):currentFilter==='medical'?s.tags.includes('medical'):s.type===currentFilter;return ms&&mt});grid.innerHTML=filtered.map(s=>{const sel=state.selectedSeeds.includes(s.name);const tn=parseFloat(s.thc.replace(/[^0-9.-]/g,''));const tp=Math.min(tn/35*100,100);const b={indica:'badge-indica',sativa:'badge-sativa',hybrid:'badge-hybrid',auto:'badge-auto'}[s.type];const l={indica:'INDICA',sativa:'SATIVA',hybrid:'HYBRID',auto:'AUTOFLOWER'}[s.type];return`<div class="seed-card ${s.type} ${sel?'selected':''}" onclick="toggleSeed('${s.name}')"><div><span class="seed-type-badge ${b}">${l}</span>${s.tags.includes('beginner')?'<span class="seed-type-badge" style="background:rgba(0,255,135,0.08);color:var(--green);border:1px solid rgba(0,255,135,0.2);margin-left:4px;">BEGINNER</span>':''}${s.tags.includes('highyield')?'<span class="seed-type-badge" style="background:rgba(255,179,71,0.08);color:var(--amber);border:1px solid rgba(255,179,71,0.2);margin-left:4px;">HIGH YIELD</span>':''}</div><div class="seed-name">${s.name}</div><div style="font-size:11px;color:var(--text-dim);">${s.flavors}</div><div style="margin-top:6px;"><div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);">THC: <span style="color:var(--green)">${s.thc}</span></div><div class="seed-bar"><div class="seed-bar-fill" style="width:${tp}%;background:${tn>25?'var(--red)':tn>20?'var(--amber)':'var(--green)'}"></div></div></div><div class="seed-meta"><div class="seed-meta-item"><div class="seed-meta-label">FLOWER</div><div class="seed-meta-val">${s.flower}</div></div><div class="seed-meta-item"><div class="seed-meta-label">YIELD</div><div class="seed-meta-val">${s.yield}g/m2</div></div><div class="seed-meta-item"><div class="seed-meta-label">HEIGHT</div><div class="seed-meta-val">${s.height}</div></div><div class="seed-meta-item"><div class="seed-meta-label">DIFFICULTY</div><div class="seed-meta-val">${s.difficulty}</div></div></div><div class="seed-notes">${s.notes}</div><div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);margin-top:6px;">${s.bank}</div>${sel?'<div style="position:absolute;top:12px;right:12px;color:var(--green);font-size:16px;">&#10003;</div>':''}</div>`}).join('')}
+
+function toggleSeed(n){const i=state.selectedSeeds.indexOf(n);if(i===-1)state.selectedSeeds.push(n);else state.selectedSeeds.splice(i,1);updateSelectedPanel();renderSeeds()}
+function updateSelectedPanel(){const p=document.getElementById('selected-seeds-panel'),l=document.getElementById('selected-list'),c=document.getElementById('selected-count');if(!state.selectedSeeds.length){p.style.display='none';return}p.style.display='block';c.textContent=state.selectedSeeds.length;l.innerHTML=state.selectedSeeds.map(n=>`<div class="selected-tag">${n}<button onclick="toggleSeed('${n}')">&times;</button></div>`).join('')}
+function filterByType(t,b){currentFilter=t;document.querySelectorAll('.seed-filters .filter-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderSeeds()}
+function filterSeeds(){currentSearch=document.getElementById('seed-search').value.toLowerCase();renderSeeds()}
+
+function renderLifecycle(){document.getElementById('lifecycle-output').innerHTML=`<div class="stat-grid"><div class="stat-box"><div class="stat-val">7</div><div class="stat-unit">DAYS</div><div class="stat-label">Germination</div></div><div class="stat-box"><div class="stat-val">14-42</div><div class="stat-unit">DAYS</div><div class="stat-label">Vegetative</div></div><div class="stat-box"><div class="stat-val">56-77</div><div class="stat-unit">DAYS</div><div class="stat-label">Flowering</div></div><div class="stat-box"><div class="stat-val">7-14</div><div class="stat-unit">DAYS</div><div class="stat-label">Drying</div></div><div class="stat-box"><div class="stat-val">28-56</div><div class="stat-unit">DAYS</div><div class="stat-label">Curing</div></div></div><div class="week-table-wrap"><table class="week-table"><tr><th>Week</th><th>Stage</th><th>Light</th><th>Temp</th><th>RH %</th><th>EC</th><th>pH</th><th>Actions</th></tr><tr><td class="highlight">1</td><td>Germination</td><td class="green">-</td><td class="green">24-26</td><td>70-80</td><td>0.4</td><td>6.0</td><td>Paper towel, heat mat, Rapid Rooter</td></tr><tr><td class="highlight">2</td><td>Seedling</td><td class="green">18/6</td><td>24-26</td><td>65-75</td><td>0.4-0.6</td><td>6.0-6.2</td><td>First true leaves. 300 PPFD.</td></tr><tr><td class="highlight">3-4</td><td>Early Veg</td><td class="green">18/6</td><td>22-26</td><td>55-65</td><td>0.8-1.4</td><td>6.0-6.5</td><td>Begin nutrients 25%. Start LST. 400-500 PPFD.</td></tr><tr><td class="highlight">5-6</td><td>Late Veg</td><td class="green">18/6</td><td>22-26</td><td>50-60</td><td>1.4-1.8</td><td>6.0-6.5</td><td>Transplant. SCROG weaving. 600 PPFD.</td></tr><tr><td class="highlight">7-8</td><td class="amber">Flip</td><td class="amber">12/12</td><td>20-25</td><td>50-60</td><td>1.4-2.0</td><td>5.8-6.2</td><td>FLIP LIGHTS. Begin bloom nutes. Stretch phase.</td></tr><tr><td class="highlight">9-11</td><td class="amber">Early Flower</td><td class="amber">12/12</td><td>20-25</td><td>45-55</td><td>1.6-2.0</td><td>5.8-6.2</td><td>Bud sites forming. Peak feeding. 800-900 PPFD.</td></tr><tr><td class="highlight">12-13</td><td class="amber">Mid Flower</td><td class="amber">12/12</td><td>18-23</td><td>40-50</td><td>1.8-2.2</td><td>5.8-6.2</td><td>P-K boost. Trichome development. 1000 PPFD.</td></tr><tr><td class="highlight">14-15</td><td class="amber">Late Flower</td><td class="amber">12/12</td><td>18-22</td><td>35-45</td><td>0.4-0.8</td><td>6.0</td><td>FLUSH. Trichome check daily.</td></tr><tr><td class="highlight">16</td><td style="color:var(--red)">HARVEST</td><td>-</td><td>18-21</td><td>55-60</td><td>-</td><td>-</td><td>Cut, trim, hang whole branches.</td></tr><tr><td class="highlight">17-18</td><td>DRY</td><td>Dark</td><td>18-21</td><td>55-60</td><td>-</td><td>-</td><td>Hang 7-14 days. Stems snap test.</td></tr><tr><td class="highlight">18-30</td><td>CURE</td><td>Dark</td><td>15-18</td><td>62</td><td>-</td><td>-</td><td>Mason jars + Boveda 62%. Burp schedule.</td></tr></table></div>`}
+
+function renderEnvironment(){document.getElementById('environment-output').innerHTML=`<div class="env-grid" style="margin-bottom:28px;">${[{stage:'Seedling',temp:'24-26 / 22-24',rh:'65-80%',co2:'400ppm',vpd:'0.4-0.8',ppfd:'200-400',ph:'6.0-6.2',ec:'0.4-0.6'},{stage:'Early Veg',temp:'22-26 / 20-24',rh:'55-70%',co2:'400-800ppm',vpd:'0.8-1.0',ppfd:'400-600',ph:'6.0-6.5',ec:'0.8-1.2'},{stage:'Late Veg',temp:'22-26 / 18-22',rh:'50-65%',co2:'800-1200ppm',vpd:'0.9-1.2',ppfd:'600-800',ph:'6.0-6.5',ec:'1.2-1.8'},{stage:'Transition',temp:'20-25 / 18-22',rh:'50-60%',co2:'1000-1400ppm',vpd:'1.0-1.3',ppfd:'800-900',ph:'5.8-6.2',ec:'1.4-2.0'},{stage:'Mid Flower',temp:'20-24 / 17-20',rh:'45-55%',co2:'1200-1500ppm',vpd:'1.1-1.4',ppfd:'900-1000',ph:'5.8-6.2',ec:'1.6-2.2'},{stage:'Late Flower',temp:'18-22 / 16-18',rh:'35-45%',co2:'400ppm',vpd:'1.2-1.6',ppfd:'800-1000',ph:'5.8-6.2',ec:'0.4-0.8'}].map(s=>`<div class="env-card"><div class="env-stage">${s.stage}</div><div class="env-param"><span class="env-key">Temp D/N</span><span class="env-val">${s.temp}C</span></div><div class="env-param"><span class="env-key">Humidity</span><span class="env-val">${s.rh}</span></div><div class="env-param"><span class="env-key">CO2</span><span class="env-val">${s.co2}</span></div><div class="env-param"><span class="env-key">VPD</span><span class="env-val">${s.vpd} kPa</span></div><div class="env-param"><span class="env-key">PPFD</span><span class="env-val">${s.ppfd}</span></div><div class="env-param"><span class="env-key">pH</span><span class="env-val">${s.ph}</span></div><div class="env-param"><span class="env-key">EC</span><span class="env-val">${s.ec}</span></div></div>`).join('')}</div><div class="sec-head"><span class="sec-num">&rarr;</span><span class="sec-title" style="font-size:24px;">VPD REFERENCE CHART</span></div><div class="tbl-wrap"><table><tr><th>Temp/RH</th><th>30%</th><th>40%</th><th>50%</th><th>60%</th><th>70%</th><th>80%</th></tr>${[18,20,22,24,26,28,30].map(t=>{const svp=0.6108*Math.exp(17.27*t/(t+237.3));return`<tr><td class="highlight">${t}C</td>${[30,40,50,60,70,80].map(rh=>{const vpd=svp*(1-rh/100);const cls=vpd<0.4?'danger':vpd<0.8?'good':vpd<1.6?'optimal':vpd<2.0?'good':'danger';return`<td class="${cls}">${vpd.toFixed(2)}</td>`}).join('')}</tr>`}).join('')}</table></div>`}
+
+function renderNutrients(){document.getElementById('nutrients-output').innerHTML=`<div class="callout info"><strong>Recommended:</strong> GH Flora Series 3-part. Always start at 50% dose. pH is everything.</div><div class="tbl-wrap" style="margin-top:16px;"><table><tr><th>Stage</th><th>Week</th><th>N-P-K</th><th>EC</th><th>pH</th><th>GH Flora (per 4L)</th><th>Additives</th></tr><tr><td class="highlight">Seedling</td><td>1-2</td><td>-</td><td class="green">0.4-0.6</td><td>6.0-6.2</td><td>Plain water</td><td>None</td></tr><tr><td class="highlight">Early Veg</td><td>3-4</td><td class="green">High N</td><td class="green">0.8-1.2</td><td>6.0-6.5</td><td>Micro 4ml + Gro 4ml + Bloom 1ml</td><td>CaliMagic 2ml</td></tr><tr><td class="highlight">Late Veg</td><td>5-6</td><td class="green">Balanced</td><td class="green">1.2-1.6</td><td>6.0-6.5</td><td>Micro 5ml + Gro 5ml + Bloom 2ml</td><td>CaliMagic 3ml</td></tr><tr><td class="highlight">Transition</td><td>7-8</td><td class="amber">Shift P/K</td><td class="amber">1.4-1.8</td><td>5.8-6.2</td><td>Micro 5ml + Gro 3ml + Bloom 4ml</td><td>Kool Bloom</td></tr><tr><td class="highlight">Early Flower</td><td>9-11</td><td class="amber">High P/K</td><td class="amber">1.6-2.0</td><td>5.8-6.2</td><td>Micro 4ml + Gro 1ml + Bloom 6ml</td><td>Liquid Kool Bloom</td></tr><tr><td class="highlight">Mid Flower</td><td>12-13</td><td class="amber">Peak P/K</td><td class="amber">1.8-2.2</td><td>5.8-6.2</td><td>Micro 3ml + Gro 0ml + Bloom 8ml</td><td>Dry Kool Bloom</td></tr><tr><td class="highlight">Flush</td><td>14-16</td><td>-</td><td style="color:var(--red)">&lt;0.4</td><td>6.0</td><td>Plain pH water only</td><td>-</td></tr></table></div>`}
+
+function renderAutomation(){const m=calcMetrics(state.plants);document.getElementById('automation-output').innerHTML=`<div class="schematic" style="font-size:10px;"><span class="w">GROW OS AUTOMATION ARCHITECTURE (${state.plants} plants)</span>\n<span class="d">SENSORS (per tent x${m.tents})         CONTROLLERS\n[Inkbird IBS-TH2 Pro] ---------> [AC Infinity Controller 69 Pro]\n[MH-Z19B CO2 Sensor]  ---------> [Inkbird IHC-200 Outlet]\n[Atlas pH/EC Probe]   ---------> [Inkbird ITC-308]\n[Float Sensor]        ---------> [Inkbird IRC-500T CO2]\n[Wyze/Reolink Camera] ---------> [Frigate NVR -> HA]\n\nHOME ASSISTANT INTEGRATIONS       ALERT RULES\n- inkbird (HACS)                  Temp > 30C or < 17C\n- ac_infinity (HACS)              RH > 70% or < 30%\n- kasa (native)                   CO2 > 1600ppm\n- esphome (CO2 + custom)          pH drift > 0.4\n- frigate NVR (HACS)              Reservoir LOW\n- influxdb -> grafana             Light schedule fail</span></div>`}
+
+function renderHarvest(){const m=calcMetrics(state.plants);document.getElementById('harvest-output').innerHTML=`<div class="schematic" style="font-size:11px;"><span class="d">TRICHOME STATE -> HARVEST DECISION\n\n</span><span class="b">CLEAR</span><span class="d">   = Not ready. Wait.\n</span><span class="w">CLOUDY</span><span class="d">  = Peak THC. Cerebral, energetic.\n</span><span class="a">AMBER</span><span class="d">   = THC->CBN. More sedative.\n\nSWEET SPOT: </span><span class="w">70% cloudy + 20-30% amber</span></div><div class="timeline" style="margin-top:24px;"><div class="tl-item"><div class="tl-week">HARVEST DAY</div><div class="tl-title">Cut, trim, hang branches</div></div><div class="tl-item"><div class="tl-week">DRY DAYS 1-14</div><div class="tl-title">18-21C, 55-60% RH, dark</div></div><div class="tl-item"><div class="tl-week">CURE WEEK 1</div><div class="tl-title">Mason jars 75% full, burp 2x daily</div></div><div class="tl-item"><div class="tl-week">CURE WEEKS 2-4</div><div class="tl-title">Burp once daily</div></div><div class="tl-item"><div class="tl-week">CURE WEEKS 4-8+</div><div class="tl-title">Burp every 2-3 days. Flavor peaks.</div></div></div><div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:16px;">Jars needed: ~${Math.ceil(m.estYield/40)} (for ${m.estYield}g estimated yield)</div>`}
+
+function renderDIY(){document.getElementById('diy-output').innerHTML=`<div class="callout info"><strong>DIY Savings:</strong> Build your own LED panels, irrigation, and extraction equipment to reduce setup costs by 30-50%.</div><div class="grid-2">${[{tag:'DIY LED PANEL',name:'Samsung LM301H Quantum Board',est:'~$220 CAD vs $650 retail',body:'Samsung LM301H QB288 boards x2\\nMeanwell HLG-480H-54A driver\\nAluminum heatsink + frame\\n480W wall draw, 2.7 umol/J'},{tag:'DIY SCROG NET',name:'PVC Frame + Paracord Grid',est:'~$15-20 CAD',body:'3/4" PVC pipe + 90 degree elbows\\n#550 paracord in 5cm grid\\nRope ratchets for height adjust'},{tag:'DIY CO2 (PASSIVE)',name:'Yeast Fermentation',est:'$0-5 CAD',body:'2L bottles x6 per tent\\nSugar + yeast + warm water\\n~200-400ppm boost\\nRefresh every 10-14 days'},{tag:'DIY IRRIGATION',name:'AutoPot-Style Float Valve',est:'~$80 CAD vs $350 retail',body:'1/4" LLDPE tubing + float valves\\n100L HDPE tote elevated 45cm\\nGravity fed, no pump, no timer\\nZero electricity required'},{tag:'DIY DRYING BOX',name:'Controlled Dry Chamber',est:'~$10-20 CAD',body:'Cardboard box + USB fan\\nPassive intake holes\\nDowel rods for hanging\\nTarget 55-60% RH'},{tag:'DIY ROSIN PRESS',name:'20-Ton Hydraulic Press',est:'~$200-300 CAD vs $800 retail',body:'20-ton hydraulic jack\\nAluminum plates + heater pads\\nPID temp controllers\\nPress at 80-100C, solventless'}].map(d=>`<div class="card"><div class="card-tag">${d.tag}</div><h3>${d.name}</h3><div style="font-family:var(--mono);font-size:9px;color:var(--amber);margin-bottom:10px;">${d.est}</div><div class="schematic" style="font-size:10px;padding:14px;">${d.body}</div></div>`).join('')}</div>`}
+
+function renderBOMSection(title,items){return`<div class="card-tag" style="margin-bottom:10px;margin-top:24px;">${title}</div><ul class="parts-list" style="border:1px solid var(--border);border-radius:var(--radius);padding:0 16px;">${items.map(([n,s,q,c])=>`<li><span class="pi-name">${n}</span><span class="pi-spec">${s}</span><span class="pi-qty dyn">${q} — ~$${typeof c==='number'?c.toLocaleString():c} CAD</span></li>`).join('')}</ul>`}
+
+function renderBOM(p,m){const tc=m.tents,jc=Math.ceil(m.estYield/40);document.getElementById('bom-output').innerHTML=`<div class="callout info"><strong>Scaled for ${p} plants.</strong> All quantities auto-calculated.</div>${renderBOMSection('GROW SPACE',[['Grow Tent','Vivosun/AC Infinity','x'+tc,tc*130],['Inline Fan + Controller','AC Infinity CLOUDLINE','x'+tc,tc*200],['Carbon Filter','Matched to fan','x'+tc,tc*90],['LED Grow Lights',p<=16?'HLG 650R':'HLG 1000R','x'+tc,tc*(p<=16?650:900)],['SCROG Net','5x5 ft or DIY PVC','x'+tc,tc*20]])}${renderBOMSection('CONTAINERS',[['Fabric Pots','5-gal GeoPot','x'+p,p*4],['AutoPot/Drip System',p<=20?'AutoPot XL':'Drip + Dosatron','x1',p<=20?350:200],['Reservoir',Math.min(100,m.resVol)+'L HDPE','x'+Math.ceil(m.resVol/100),Math.ceil(m.resVol/100)*40]])}${renderBOMSection('CLIMATE',[['Inkbird IBS-TH2 Pro','Temp+RH sensor','x'+tc*2,tc*2*22],['AC Infinity Controller','VPD targeting','x'+tc,tc*80],['Inkbird IHC-200','Humidity outlet','x'+tc,tc*45],['CO2 Controller','Inkbird IRC-500T','x'+tc,tc*80]])}${renderBOMSection('NUTRIENTS',[['GH Flora 3-Part','1L each','x'+Math.ceil(p/8),Math.ceil(p/8)*80],['Bluelab Combo Meter','pH+EC+Temp','x1',200],['Coco Coir + Perlite','70/30 mix',p*3+'L',Math.ceil(p*3/50)*25]])}${renderBOMSection('HARVEST',[['Mason Jars 1L','Ball brand','x'+jc,jc*2],['Boveda 62%','Cure humidity','x'+jc,Math.round(jc*1.5)],['Bubble Hash Bags','5-gal 8-bag set','x1',50],['Digital Microscope','1000x trichome','x1',35]])}<div style="margin-top:28px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;"><div class="card-tag">TOTAL BUDGET</div><div style="font-family:var(--mono);font-size:14px;margin-top:12px;"><span style="color:var(--amber)">Retail: ~$${Math.round(m.baseCost*1.05).toLocaleString()} CAD</span> | <span style="color:var(--green)">DIY: ~$${Math.round(m.baseCost*0.65).toLocaleString()} CAD</span></div><div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:8px;">Monthly operating: ~$${m.powerMo+80}/mo | Annual yield: ~${Math.round(m.estYield*52/10).toLocaleString()}g</div></div>`}
+
+function renderLegal(){document.getElementById('legal-output').innerHTML=`<div class="callout ${state.plants<=4?'':'warn'}"><strong>Your config: ${state.plants} plants.</strong> ${state.plants<=4?'Within personal 4-plant limit.':'Exceeds 4-plant limit. Requires Health Canada license.'}</div><div class="legal-map" style="margin-bottom:28px;"><div class="legal-card"><div class="legal-status legal-ok">FEDERAL - LEGAL</div><h3 style="color:var(--text-bright);">Cannabis Act</h3><p style="font-size:13px;color:var(--text-dim);">Adults 18+ may possess 30g and grow up to 4 plants per household.</p></div><div class="legal-card"><div class="legal-status legal-warn">MICRO-CULTIVATION</div><h3 style="color:var(--text-bright);">5-200 Plants</h3><p style="font-size:13px;color:var(--text-dim);">Health Canada license required. ~$2,500+ CAD application. 12-18 month wait.</p></div></div><div class="tbl-wrap"><table><tr><th>Province</th><th>Limit</th><th>Age</th><th>Notes</th></tr><tr><td class="highlight">Ontario</td><td class="green">4 plants</td><td>19+</td><td>Not visible from public</td></tr><tr><td class="highlight">British Columbia</td><td class="green">4 plants</td><td>19+</td><td>Not accessible to minors</td></tr><tr><td class="highlight">Alberta</td><td class="green">4 plants</td><td>18+</td><td>Lowest age</td></tr><tr><td class="highlight">Quebec</td><td class="red">0 plants</td><td>21+</td><td>Provincial ban</td></tr><tr><td class="highlight">Manitoba</td><td class="red">0 plants</td><td>19+</td><td>Provincial ban</td></tr><tr><td class="highlight">Saskatchewan</td><td class="green">4 plants</td><td>19+</td><td>Follows federal</td></tr><tr><td class="highlight">Nova Scotia</td><td class="green">4 plants</td><td>19+</td><td>Follows federal</td></tr><tr><td class="highlight">New Brunswick</td><td class="green">4 plants</td><td>19+</td><td>Follows federal</td></tr><tr><td class="highlight">PEI</td><td class="green">4 plants</td><td>19+</td><td>Follows federal</td></tr><tr><td class="highlight">Newfoundland</td><td class="green">4 plants</td><td>19+</td><td>Follows federal</td></tr></table></div><div class="callout danger" style="margin-top:20px;"><strong>Important:</strong> Always verify current laws at canada.ca/cannabis before cultivating.</div>`}
+
+function switchTab(id){document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));const el=document.getElementById('tab-'+id);if(el)el.classList.add('active');document.querySelectorAll('.tab-btn').forEach(b=>{if(b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'"))b.classList.add('active')});if(id==='seeds')renderSeeds();if(id==='lifecycle')renderLifecycle();if(id==='environment')renderEnvironment();if(id==='nutrients')renderNutrients();if(id==='automation')renderAutomation();if(id==='harvest')renderHarvest();if(id==='diy')renderDIY();if(id==='legal')renderLegal();window.scrollTo({top:0,behavior:'smooth'})}
+
+window.addEventListener('DOMContentLoaded',()=>{updateConfig()});
+</script>
+</body>
+</html>
