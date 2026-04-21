@@ -1,0 +1,233 @@
+# =============================================================================
+# Grow OS — Dosing Controller (ESP32)
+# =============================================================================
+# Controls peristaltic dosing pumps and monitors reservoir chemistry.
+# Sensors: Atlas pH, Atlas EC, DS18B20 temperature, ultrasonic level.
+# Pumps: 7x peristaltic (Flora Micro/Gro/Bloom, CaliMagic, Kool Bloom,
+#         pH Down, pH Up) — interlocked so only one runs at a time.
+# =============================================================================
+
+esphome:
+  name: grow-dosing-controller
+  friendly_name: "Grow Dosing Controller"
+  platform: ESP32
+  board: esp32dev
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # If the main network is unreachable, spin up a captive portal for config.
+  ap:
+    ssid: "Dosing-Controller-AP"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+# ---------------------------------------------------------------------------
+# Management interfaces
+# ---------------------------------------------------------------------------
+api:
+  # Encrypted Home Assistant native API.
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  platform: esphome
+  password: !secret ota_password
+
+logger:
+  level: INFO
+
+# ---------------------------------------------------------------------------
+# Status LED — built-in LED on most ESP32 dev boards
+# ---------------------------------------------------------------------------
+status_led:
+  pin: GPIO2
+
+# ---------------------------------------------------------------------------
+# I2C bus — shared by Atlas Scientific pH & EC EZO circuits
+# ---------------------------------------------------------------------------
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+  id: i2c_bus
+
+# ---------------------------------------------------------------------------
+# Dallas 1-Wire bus — DS18B20 reservoir temperature probe
+# ---------------------------------------------------------------------------
+dallas:
+  - pin: GPIO4
+    update_interval: 30s
+
+# ---------------------------------------------------------------------------
+# Sensors
+# ---------------------------------------------------------------------------
+sensor:
+  # -- Atlas Scientific pH EZO (I2C address 0x63) -------------------------
+  - platform: atlas_scientific
+    id: ph_probe
+    name: "Reservoir pH"
+    address: 0x63
+    update_interval: 30s
+    accuracy_decimals: 2
+    unit_of_measurement: "pH"
+    icon: "mdi:ph"
+    filters:
+      - sliding_window_moving_average:
+          window_size: 5
+          send_every: 1
+
+  # -- Atlas Scientific EC EZO (I2C address 0x64) -------------------------
+  - platform: atlas_scientific
+    id: ec_probe
+    name: "Reservoir EC"
+    address: 0x64
+    update_interval: 30s
+    accuracy_decimals: 2
+    unit_of_measurement: "mS/cm"
+    icon: "mdi:flash-outline"
+    filters:
+      - sliding_window_moving_average:
+          window_size: 5
+          send_every: 1
+
+  # -- DS18B20 reservoir temperature probe ---------------------------------
+  - platform: dallas
+    id: res_temp
+    name: "Reservoir Temperature"
+    # Use the address printed on the sensor, or let ESPHome auto-detect the
+    # first device on the bus (remove the address line for auto-detect).
+    index: 0
+    update_interval: 30s
+    accuracy_decimals: 1
+    unit_of_measurement: "°C"
+    icon: "mdi:thermometer-water"
+
+  # -- Ultrasonic reservoir level (HC-SR04) --------------------------------
+  # The sensor returns distance in meters from the sensor face to the water
+  # surface. We convert that to an approximate volume in liters.
+  #
+  # Assumptions (adjust to your reservoir):
+  #   - Sensor mounted at top of a rectangular tank.
+  #   - Tank internal dimensions: 0.4 m x 0.6 m base, 0.5 m tall.
+  #   - Max water depth = 0.5 m (distance reading ~0.0 m).
+  #   - Empty tank distance reading = 0.5 m.
+  #   - Volume (L) = base_area_m2 * water_depth_m * 1000
+  #     base_area = 0.4 * 0.6 = 0.24 m²
+  #     water_depth = 0.5 - distance
+  #     Volume = 0.24 * (0.5 - distance) * 1000 = 240 * (0.5 - distance)
+  - platform: ultrasonic
+    id: res_level
+    name: "Reservoir Level"
+    trigger_pin: GPIO12
+    echo_pin: GPIO14
+    update_interval: 60s
+    accuracy_decimals: 1
+    unit_of_measurement: "L"
+    icon: "mdi:cup-water"
+    filters:
+      # Clamp raw distance to valid range (0 m .. 0.5 m).
+      - clamp:
+          min_value: 0.0
+          max_value: 0.5
+      # Convert distance (m) to liters: V = 240 * (0.5 - x)
+      - lambda: "return 240.0 * (0.5 - x);"
+
+# ---------------------------------------------------------------------------
+# Switches — peristaltic dosing pumps
+# ---------------------------------------------------------------------------
+# All seven pumps share a single interlock group so only one can run at a
+# time, preventing cross-contamination and current spikes.
+# ---------------------------------------------------------------------------
+switch:
+  - platform: gpio
+    id: pump_micro
+    name: "Pump — Flora Micro"
+    pin: GPIO25
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:water-pump"
+    interlock: &pump_interlock
+      - pump_micro
+      - pump_gro
+      - pump_bloom
+      - pump_calimagic
+      - pump_koolbloom
+      - pump_ph_down
+      - pump_ph_up
+
+  - platform: gpio
+    id: pump_gro
+    name: "Pump — Flora Gro"
+    pin: GPIO26
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:water-pump"
+    interlock: *pump_interlock
+
+  - platform: gpio
+    id: pump_bloom
+    name: "Pump — Flora Bloom"
+    pin: GPIO27
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:water-pump"
+    interlock: *pump_interlock
+
+  - platform: gpio
+    id: pump_calimagic
+    name: "Pump — CaliMagic"
+    pin: GPIO32
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:water-pump"
+    interlock: *pump_interlock
+
+  - platform: gpio
+    id: pump_koolbloom
+    name: "Pump — Kool Bloom"
+    pin: GPIO33
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:water-pump"
+    interlock: *pump_interlock
+
+  - platform: gpio
+    id: pump_ph_down
+    name: "Pump — pH Down"
+    pin: GPIO18
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:water-pump"
+    interlock: *pump_interlock
+
+  - platform: gpio
+    id: pump_ph_up
+    name: "Pump — pH Up"
+    pin: GPIO19
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:water-pump"
+    interlock: *pump_interlock
+
+# ---------------------------------------------------------------------------
+# Interval — periodic sensor publish to Home Assistant
+# ---------------------------------------------------------------------------
+# The native API streams state changes automatically, but this interval
+# ensures a full refresh is pushed at a predictable cadence even when
+# values are stable (useful for dashboards and automations that expect
+# periodic updates).
+# ---------------------------------------------------------------------------
+interval:
+  - interval: 30s
+    then:
+      - component.update: ph_probe
+      - component.update: ec_probe
+      - component.update: res_level
+      - lambda: |-
+          // Force a Dallas temperature read (component.update not available
+          // for dallas platform; the 30s update_interval handles it, but we
+          // log here for observability).
+          ESP_LOGD("dosing", "pH=%.2f  EC=%.2f  Temp=%.1f°C  Level=%.1fL",
+                   id(ph_probe).state,
+                   id(ec_probe).state,
+                   id(res_temp).state,
+                   id(res_level).state);

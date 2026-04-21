@@ -1,0 +1,192 @@
+# =============================================================================
+# Grow OS -- pH Adjustment Script
+# =============================================================================
+# Reads current pH, compares to target range, and adjusts using pH Up/Down
+# pumps. Repeats up to 3 iterations with 120s stabilization waits.
+#
+# Pump flow rate: 100 ml/min (1.667 ml/s)
+# Default dose per adjustment: 0.5 ml per 10L reservoir (conservative)
+# =============================================================================
+
+ph_adjust:
+  alias: "pH Adjustment -- Iterative Correction"
+  description: >-
+    Adjusts reservoir pH to target range using pH Up or pH Down pumps.
+    Re-checks after 120s stabilization, repeats up to 3 times.
+  icon: mdi:ph
+  mode: single
+  max_exceeded: silent
+
+  sequence:
+    # -----------------------------------------------------------------
+    # Gate: only run if dosing is enabled and no lockout
+    # -----------------------------------------------------------------
+    - condition: state
+      entity_id: input_boolean.grow_dosing_enabled
+      state: "on"
+
+    - condition: state
+      entity_id: input_boolean.grow_lockout_active
+      state: "off"
+
+    # -----------------------------------------------------------------
+    # Load target pH range and reservoir size
+    # -----------------------------------------------------------------
+    - variables:
+        ph_target_min: "{{ states('input_number.grow_target_ph_min') | float(5.8) }}"
+        ph_target_max: "{{ states('input_number.grow_target_ph_max') | float(6.2) }}"
+        reservoir_size: "{{ states('input_number.grow_reservoir_size') | float(40) }}"
+        # ml of pH solution per 0.1 pH unit per 10L of reservoir
+        ph_ml_per_unit_per_10l: 0.5
+
+    # -----------------------------------------------------------------
+    # Iterative pH correction (max 3 attempts)
+    # -----------------------------------------------------------------
+    - repeat:
+        count: 3
+        sequence:
+          # Read current pH
+          - variables:
+              current_ph: "{{ states('sensor.reservoir_ph') | float(7.0) }}"
+              ph_midpoint: "{{ ((ph_target_min + ph_target_max) / 2) | round(2) }}"
+
+          # Check if already in range -- break out if so
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ current_ph >= ph_target_min and current_ph <= ph_target_max }}
+            then:
+              - service: logbook.log
+                data:
+                  name: "Grow OS pH"
+                  message: >-
+                    pH is {{ current_ph }}, within target range
+                    ({{ ph_target_min }}-{{ ph_target_max }}).
+                    Attempt {{ repeat.index }}/3 -- no adjustment needed.
+                  entity_id: script.ph_adjust
+                  domain: script
+              - stop: "pH is within target range"
+
+          # ---------------------------------------------------------------
+          # pH is TOO HIGH -- dose pH Down
+          # ---------------------------------------------------------------
+          - if:
+              - condition: template
+                value_template: "{{ current_ph > ph_target_max }}"
+            then:
+              - variables:
+                  ph_delta: "{{ (current_ph - ph_midpoint) | round(2) }}"
+                  # Calculate dose: ml = (delta / 0.1) * ml_per_unit * (reservoir / 10)
+                  dose_ml: >-
+                    {{ ((ph_delta / 0.1) * ph_ml_per_unit_per_10l
+                        * (reservoir_size / 10)) | round(1) }}
+                  # Clamp dose between 0.5 ml and 10 ml for safety
+                  clamped_dose_ml: >-
+                    {{ [10.0, [0.5, dose_ml | float] | max] | min }}
+                  # Run time in seconds: ml / (100 ml/min / 60)
+                  pump_run_seconds: >-
+                    {{ (clamped_dose_ml / 1.667) | round(0) | int }}
+
+              - service: logbook.log
+                data:
+                  name: "Grow OS pH"
+                  message: >-
+                    pH {{ current_ph }} > {{ ph_target_max }}.
+                    Dosing {{ clamped_dose_ml }} ml pH Down
+                    (attempt {{ repeat.index }}/3).
+                  entity_id: script.ph_adjust
+                  domain: script
+
+              - service: switch.turn_on
+                target:
+                  entity_id: switch.pump_ph_down
+              - delay:
+                  seconds: "{{ pump_run_seconds }}"
+              - service: switch.turn_off
+                target:
+                  entity_id: switch.pump_ph_down
+
+          # ---------------------------------------------------------------
+          # pH is TOO LOW -- dose pH Up
+          # ---------------------------------------------------------------
+          - if:
+              - condition: template
+                value_template: "{{ current_ph < ph_target_min }}"
+            then:
+              - variables:
+                  ph_delta: "{{ (ph_midpoint - current_ph) | round(2) }}"
+                  dose_ml: >-
+                    {{ ((ph_delta / 0.1) * ph_ml_per_unit_per_10l
+                        * (reservoir_size / 10)) | round(1) }}
+                  clamped_dose_ml: >-
+                    {{ [10.0, [0.5, dose_ml | float] | max] | min }}
+                  pump_run_seconds: >-
+                    {{ (clamped_dose_ml / 1.667) | round(0) | int }}
+
+              - service: logbook.log
+                data:
+                  name: "Grow OS pH"
+                  message: >-
+                    pH {{ current_ph }} < {{ ph_target_min }}.
+                    Dosing {{ clamped_dose_ml }} ml pH Up
+                    (attempt {{ repeat.index }}/3).
+                  entity_id: script.ph_adjust
+                  domain: script
+
+              - service: switch.turn_on
+                target:
+                  entity_id: switch.pump_ph_up
+              - delay:
+                  seconds: "{{ pump_run_seconds }}"
+              - service: switch.turn_off
+                target:
+                  entity_id: switch.pump_ph_up
+
+          # ---------------------------------------------------------------
+          # Wait 120 seconds for pH to stabilize before next read
+          # ---------------------------------------------------------------
+          - delay:
+              seconds: 120
+
+    # -----------------------------------------------------------------
+    # Final check and log
+    # -----------------------------------------------------------------
+    - variables:
+        final_ph: "{{ states('sensor.reservoir_ph') | float(0) }}"
+
+    - service: logbook.log
+      data:
+        name: "Grow OS pH"
+        message: >-
+          pH adjustment complete. Final pH: {{ final_ph }}.
+          Target range: {{ states('input_number.grow_target_ph_min') }}-{{ states('input_number.grow_target_ph_max') }}.
+          {% if final_ph >= (states('input_number.grow_target_ph_min') | float) and
+                final_ph <= (states('input_number.grow_target_ph_max') | float) %}
+          Status: IN RANGE.
+          {% else %}
+          Status: STILL OUT OF RANGE after 3 attempts. Manual check recommended.
+          {% endif %}
+        entity_id: script.ph_adjust
+        domain: script
+
+    # Notify if pH is still out of range after all attempts
+    - if:
+        - condition: template
+          value_template: >-
+            {{ final_ph < (states('input_number.grow_target_ph_min') | float(5.8))
+               or final_ph > (states('input_number.grow_target_ph_max') | float(6.2)) }}
+      then:
+        - service: notify.notify
+          data:
+            title: "Grow OS -- pH Warning"
+            message: >-
+              pH is {{ final_ph }} after 3 adjustment attempts.
+              Target: {{ states('input_number.grow_target_ph_min') }}-{{ states('input_number.grow_target_ph_max') }}.
+              Manual intervention may be needed.
+        - service: persistent_notification.create
+          data:
+            title: "pH Out of Range"
+            message: >-
+              Reservoir pH is {{ final_ph }} after 3 correction attempts.
+              Check pH probe calibration and solution levels.
+            notification_id: grow_ph_warning

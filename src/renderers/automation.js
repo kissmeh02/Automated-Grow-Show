@@ -1,14 +1,22 @@
-/** @module renderers/automation — Automation architecture schematic */
+/** @module renderers/automation — Automation architecture + brain overview */
+
+import { renderAutomationBrain } from './automation-brain.js';
 
 /**
- * Render the automation tab with sensor/controller schematic.
+ * Render the automation tab with hardware schematic + brain overview.
  * @param {number} plantCount - Number of plants
- * @param {{tents: number}} metrics - Calculated metrics
+ * @param {{tents: number, resVol: number}} metrics - Calculated metrics
  * @returns {string} HTML string
  */
 export function renderAutomation(plantCount, metrics) {
+  return renderHardwareSchematic(plantCount, metrics)
+    + renderAutomationBrain(plantCount, metrics);
+}
+
+/** Render the hardware overview schematic */
+function renderHardwareSchematic(plantCount, metrics) {
   return `<div class="schematic" style="font-size:10px;">`
-    + `<span class="w">GROW OS AUTOMATION ARCHITECTURE (${plantCount} plants)</span>\n`
+    + `<span class="w">GROW OS HARDWARE OVERVIEW (${plantCount} plants)</span>\n`
     + `<span class="d">SENSORS (per tent x${metrics.tents})         CONTROLLERS\n`
     + `[Inkbird IBS-TH2 Pro] ---------> [AC Infinity Controller 69 Pro]\n`
     + `[MH-Z19B CO2 Sensor]  ---------> [Inkbird IHC-200 Outlet]\n`

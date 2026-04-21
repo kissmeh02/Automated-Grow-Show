@@ -1,0 +1,146 @@
+# =============================================================================
+# Grow OS -- Emergency Stop Script
+# =============================================================================
+# Immediately shuts down all 7 dosing pumps, activates lockout, disables
+# dosing, and sends critical notifications via all channels.
+# =============================================================================
+
+emergency_stop:
+  alias: "Emergency Stop -- All Pumps Off + Lockout"
+  description: >-
+    Kills all pump outputs immediately, engages system lockout,
+    and sends critical alerts via pushover, mobile app, and persistent
+    notification. Requires manual lockout reset to resume dosing.
+  icon: mdi:alert-octagon
+  mode: single
+
+  sequence:
+    # -----------------------------------------------------------------
+    # Step 1: Turn off ALL 7 pump switches immediately
+    # Using parallel to send all commands at once for fastest response.
+    # -----------------------------------------------------------------
+    - parallel:
+        - service: switch.turn_off
+          target:
+            entity_id: switch.pump_flora_micro
+        - service: switch.turn_off
+          target:
+            entity_id: switch.pump_flora_gro
+        - service: switch.turn_off
+          target:
+            entity_id: switch.pump_flora_bloom
+        - service: switch.turn_off
+          target:
+            entity_id: switch.pump_calimagic
+        - service: switch.turn_off
+          target:
+            entity_id: switch.pump_kool_bloom
+        - service: switch.turn_off
+          target:
+            entity_id: switch.pump_ph_down
+        - service: switch.turn_off
+          target:
+            entity_id: switch.pump_ph_up
+        # Also kill the fill valve if it happens to be on
+        - service: switch.turn_off
+          target:
+            entity_id: switch.reservoir_fill_valve
+
+    # -----------------------------------------------------------------
+    # Step 2: Engage lockout and disable dosing
+    # -----------------------------------------------------------------
+    - service: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.grow_lockout_active
+
+    - service: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.grow_dosing_enabled
+
+    # -----------------------------------------------------------------
+    # Step 3: Cancel any running dose timers
+    # -----------------------------------------------------------------
+    - service: timer.cancel
+      target:
+        entity_id: timer.grow_next_dose_check
+
+    # Stop any running dose or pH scripts
+    - service: script.turn_off
+      target:
+        entity_id:
+          - script.dose_sequence
+          - script.ph_adjust
+
+    # -----------------------------------------------------------------
+    # Step 4: Build context variables for notifications
+    # -----------------------------------------------------------------
+    - variables:
+        timestamp: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+        current_ph: "{{ states('sensor.reservoir_ph') | float(0) }}"
+        current_ec: "{{ states('sensor.reservoir_ec') | float(0) }}"
+        current_temp: "{{ states('sensor.reservoir_temperature') | float(0) }}"
+        current_level: "{{ states('sensor.reservoir_level') | float(0) }}"
+        alert_message: >-
+          EMERGENCY STOP activated at {{ timestamp }}.
+          All pumps OFF. Dosing DISABLED. Lockout ENGAGED.
+          Sensor state at shutdown --
+          pH: {{ current_ph }},
+          EC: {{ current_ec }} mS/cm,
+          Temp: {{ current_temp }}C,
+          Level: {{ current_level }}L.
+          Manual lockout reset required to resume operations.
+
+    # -----------------------------------------------------------------
+    # Step 5: Send critical notifications via all channels
+    # -----------------------------------------------------------------
+    # Pushover with critical priority (-1 = low, 0 = normal, 1 = high, 2 = emergency)
+    - service: notify.pushover
+      data:
+        title: "GROW OS EMERGENCY STOP"
+        message: "{{ alert_message }}"
+        data:
+          priority: 2
+          retry: 60
+          expire: 3600
+          sound: siren
+
+    # Mobile app notification with critical alert
+    - service: notify.mobile_app
+      data:
+        title: "GROW OS EMERGENCY STOP"
+        message: "{{ alert_message }}"
+        data:
+          push:
+            sound:
+              name: default
+              critical: 1
+              volume: 1.0
+          tag: grow_emergency_stop
+          color: red
+          importance: high
+
+    # -----------------------------------------------------------------
+    # Step 6: Create persistent notification in HA
+    # -----------------------------------------------------------------
+    - service: persistent_notification.create
+      data:
+        title: "EMERGENCY STOP ACTIVATED"
+        message: >-
+          {{ alert_message }}
+
+          To resume operations:
+          1. Investigate and resolve the issue
+          2. Turn OFF input_boolean.grow_lockout_active
+          3. Turn ON input_boolean.grow_dosing_enabled
+          4. Manually trigger a test dose cycle
+        notification_id: grow_emergency_stop
+
+    # -----------------------------------------------------------------
+    # Step 7: Log to logbook with critical severity
+    # -----------------------------------------------------------------
+    - service: logbook.log
+      data:
+        name: "Grow OS EMERGENCY"
+        message: "{{ alert_message }}"
+        entity_id: script.emergency_stop
+        domain: script

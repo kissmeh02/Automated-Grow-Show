@@ -8,6 +8,7 @@ export const DEFAULT_STATE = {
   potSize: 5,
   light: 'led',
   level: 'intermediate',
+  tentSize: 'auto',
   selectedSeeds: []
 };
 
@@ -46,6 +47,20 @@ export const LIGHT_DESCRIPTIONS = {
   hps: 'Proven technology. Higher heat and electricity. Bulbs replace every 1-2 seasons.',
   cmh: 'Best spectrum (closest to sunlight). Moderate efficiency. Good middle ground.',
   t5: 'Only for seedlings and clones. Insufficient for mature plants.'
+};
+
+/** @type {Record<string, string>} */
+export const TENT_SIZE_DESCRIPTIONS = {
+  '2x2': 'Micro grow. 1-2 plants max. Great for personal use or seedlings/clones.',
+  '2x4': 'Compact rectangle. 2-4 plants. Good starter tent with room for equipment.',
+  '3x3': 'Popular small tent. 2-4 plants with training. Excellent for beginners.',
+  '4x4': 'The standard. 4-8 plants. Most popular size for home growers.',
+  '4x8': 'Double wide. 6-16 plants. Ideal for perpetual veg/flower split.',
+  '5x5': 'Spacious square. 6-12 plants. Room for SCROG nets and equipment.',
+  '5x10': 'Large rectangle. 12-24 plants. Dedicated veg + flower rooms.',
+  '10x10': 'Full room. 20-50 plants. Commercial micro-cultivation.',
+  '10x20': 'Warehouse scale. 50-100+ plants. Full commercial operation.',
+  auto: 'Automatically calculates tent size based on plant count and pot size.'
 };
 
 /** @type {Record<string, string>} */

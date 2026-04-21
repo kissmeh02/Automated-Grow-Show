@@ -1,0 +1,153 @@
+# ==============================================================================
+# Grow OS — Camera Integration Package
+# Home Assistant Package: grow_camera.yaml
+#
+# Handles plant health snapshots, time-lapse compilation, and motion alerts.
+# Requires: Frigate integration, camera entity, shell_command access.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Camera — Frigate grow tent camera
+# ------------------------------------------------------------------------------
+camera:
+  - platform: frigate
+    name: "Grow Tent Camera"
+    camera_name: grow_tent
+
+# ------------------------------------------------------------------------------
+# Shell Commands — Snapshot storage and timelapse compilation
+# ------------------------------------------------------------------------------
+shell_command:
+  # Save a snapshot with ISO timestamp to the timelapse directory
+  grow_take_snapshot: >-
+    curl -s -o "/config/www/grow/snapshots/grow_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
+    "http://localhost:8123{{ state_attr('camera.grow_tent_camera', 'entity_picture') }}"
+
+  # Compile all snapshots from the past 7 days into an MP4 timelapse
+  # Uses ffmpeg; images are sorted by filename (timestamp-based)
+  grow_compile_timelapse: >-
+    cd /config/www/grow/snapshots &&
+    cat $(ls -1 grow_*.jpg | tail -168) |
+    ffmpeg -y -f image2pipe -framerate 24 -i -
+    -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:-1:-1"
+    -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p
+    /config/www/grow/timelapse/timelapse_{{ now().strftime('%Y%m%d') }}.mp4
+
+  # Clean up snapshots older than 14 days
+  grow_cleanup_old_snapshots: >-
+    find /config/www/grow/snapshots -name "grow_*.jpg" -mtime +14 -delete
+
+# ------------------------------------------------------------------------------
+# Automations
+# ------------------------------------------------------------------------------
+automation:
+  # --- Hourly Health Snapshot ---
+  # Takes a snapshot every hour for visual plant health tracking and timelapse.
+  - id: grow_hourly_snapshot
+    alias: "Grow - Hourly Health Snapshot"
+    description: "Captures a timestamped snapshot every hour for monitoring and timelapse."
+    mode: single
+    trigger:
+      - platform: time_pattern
+        hours: "/1"
+        minutes: 0
+    condition:
+      # Only capture when lights are on (dark images waste space)
+      - condition: state
+        entity_id: input_boolean.grow_lights_on
+        state: "on"
+    action:
+      - service: camera.snapshot
+        target:
+          entity_id: camera.grow_tent_camera
+        data:
+          filename: >-
+            /config/www/grow/snapshots/grow_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg
+      # Also update a "latest" snapshot for the dashboard
+      - service: camera.snapshot
+        target:
+          entity_id: camera.grow_tent_camera
+        data:
+          filename: "/config/www/grow/snapshots/grow_latest.jpg"
+
+  # --- Weekly Timelapse Compiler ---
+  # Every Sunday at 03:00, compiles the week's snapshots into a video.
+  - id: grow_timelapse_compiler
+    alias: "Grow - Timelapse Compiler"
+    description: "Compiles the past week of hourly snapshots into a timelapse video."
+    mode: single
+    trigger:
+      - platform: time
+        at: "03:00:00"
+    condition:
+      - condition: time
+        weekday:
+          - sun
+    action:
+      # Compile timelapse
+      - service: shell_command.grow_compile_timelapse
+      # Wait for compilation to finish
+      - delay:
+          minutes: 5
+      # Notify that timelapse is ready
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Timelapse Ready"
+          message: >-
+            Week {{ states('input_number.grow_current_week') }} timelapse has
+            been compiled. View at /local/grow/timelapse/timelapse_{{ now().strftime('%Y%m%d') }}.mp4
+          data:
+            tag: grow_timelapse
+            group: grow_reports
+      # Clean up old snapshots
+      - service: shell_command.grow_cleanup_old_snapshots
+
+  # --- Motion Alert ---
+  # Frigate detects unexpected motion in the grow tent (pests, intruders, etc.)
+  - id: grow_motion_alert
+    alias: "Grow - Motion Alert"
+    description: >-
+      Alerts on unexpected motion detected by Frigate in the grow tent.
+      Useful for pest detection and security.
+    mode: single
+    trigger:
+      # Frigate MQTT event for the grow tent camera
+      - platform: mqtt
+        topic: "frigate/events"
+        # Only trigger on new events for our camera
+        value_template: >-
+          {% set payload = trigger.payload_json %}
+          {% if payload.type == 'new'
+             and payload.after.camera == 'grow_tent' %}
+            true
+          {% else %}
+            false
+          {% endif %}
+        payload: "true"
+    condition:
+      # Only alert during lights-off periods when no motion is expected
+      # During lights-on periods, fans/plants moving is normal
+      - condition: state
+        entity_id: input_boolean.grow_lights_on
+        state: "off"
+    action:
+      # Take immediate snapshot
+      - service: camera.snapshot
+        target:
+          entity_id: camera.grow_tent_camera
+        data:
+          filename: "/config/www/grow/snapshots/motion_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
+      # Send notification with snapshot
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Motion Detected!"
+          message: >-
+            Unexpected motion detected in the grow tent during lights-off.
+            Possible pest activity or unauthorized access.
+            Time: {{ now().strftime('%Y-%m-%d %H:%M:%S') }}
+          data:
+            tag: grow_motion
+            group: grow_alerts
+            importance: high
+            image: "/local/grow/snapshots/motion_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
+            channel: grow_warning

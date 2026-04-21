@@ -47,6 +47,23 @@ export const SQFT_THRESHOLDS = [
 export const LITERS_PER_PLANT = 10;
 export const RESERVOIR_ROUND_TO = 50;
 
+/** Selectable tent sizes with dimensions */
+export const TENT_SIZE_OPTIONS = [
+  { id: '2x2', label: '2x2 ft', sqft: 4, widthFt: 2, depthFt: 2 },
+  { id: '2x4', label: '2x4 ft', sqft: 8, widthFt: 2, depthFt: 4 },
+  { id: '3x3', label: '3x3 ft', sqft: 9, widthFt: 3, depthFt: 3 },
+  { id: '4x4', label: '4x4 ft', sqft: 16, widthFt: 4, depthFt: 4 },
+  { id: '4x8', label: '4x8 ft', sqft: 32, widthFt: 4, depthFt: 8 },
+  { id: '5x5', label: '5x5 ft', sqft: 25, widthFt: 5, depthFt: 5 },
+  { id: '5x10', label: '5x10 ft', sqft: 50, widthFt: 5, depthFt: 10 },
+  { id: '10x10', label: '10x10 ft', sqft: 100, widthFt: 10, depthFt: 10 },
+  { id: '10x20', label: '10x20 ft', sqft: 200, widthFt: 10, depthFt: 20 },
+  { id: 'auto', label: 'Auto (calculate from plants)', sqft: 0, widthFt: 0, depthFt: 0 }
+];
+
+/** Minimum reservoir liters per unique strain group */
+export const MIN_RESERVOIR_PER_STRAIN = 20;
+
 /** @type {Array<{maxPlants: number, size: string, layout: string, leds: string}>} */
 export const TENT_CONFIGS = [
   { maxPlants: 4, size: '4x4 ft (single tent)', layout: 'Single tent, veg + flower same space', leds: '1 x HLG 350R' },

@@ -13,7 +13,7 @@
  * @property {string[]} selectedSeeds
  */
 
-import { DEFAULT_STATE, MEDIUM_DESCRIPTIONS, STYLE_DESCRIPTIONS, POT_SIZE_DESCRIPTIONS, LIGHT_DESCRIPTIONS, LEVEL_DESCRIPTIONS } from './config/defaults.js';
+import { DEFAULT_STATE, MEDIUM_DESCRIPTIONS, STYLE_DESCRIPTIONS, POT_SIZE_DESCRIPTIONS, LIGHT_DESCRIPTIONS, LEVEL_DESCRIPTIONS, TENT_SIZE_DESCRIPTIONS } from './config/defaults.js';
 import { calcMetrics } from './calculators/metrics.js';
 import { renderConfiguratorOutput } from './renderers/configurator.js';
 import { renderSpaceOutput } from './renderers/space.js';
@@ -40,7 +40,8 @@ function readConfigFromDom() {
     style: document.getElementById('cfg-style').value,
     potSize: parseInt(document.getElementById('cfg-potsize').value),
     light: document.getElementById('cfg-light').value,
-    level: document.getElementById('cfg-level').value
+    level: document.getElementById('cfg-level').value,
+    tentSize: document.getElementById('cfg-tentsize').value
   };
 }
 
@@ -55,6 +56,7 @@ function applyConfig(values) {
   state.potSize = values.potSize;
   state.light = values.light;
   state.level = values.level;
+  state.tentSize = values.tentSize;
 }
 
 /**
@@ -83,6 +85,7 @@ function renderDescriptions() {
   document.getElementById('potsize-desc').textContent = POT_SIZE_DESCRIPTIONS[state.potSize] || '';
   document.getElementById('light-desc').textContent = LIGHT_DESCRIPTIONS[state.light] || '';
   document.getElementById('level-desc').textContent = LEVEL_DESCRIPTIONS[state.level] || '';
+  document.getElementById('tentsize-desc').textContent = TENT_SIZE_DESCRIPTIONS[state.tentSize] || '';
 }
 
 /**

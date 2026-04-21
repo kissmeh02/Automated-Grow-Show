@@ -1,0 +1,142 @@
+# =============================================================================
+# Grow OS — ESP32-CAM (AI-Thinker module with OV2640)
+# =============================================================================
+# Streams MJPEG video for live monitoring and captures hourly timelapse
+# snapshots to the on-board SD card.
+# =============================================================================
+
+esphome:
+  name: grow-camera
+  friendly_name: "Grow Camera"
+  platform: ESP32
+  board: esp32cam
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  ap:
+    ssid: "Grow-Camera-AP"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+# ---------------------------------------------------------------------------
+# Management interfaces
+# ---------------------------------------------------------------------------
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  platform: esphome
+  password: !secret ota_password
+
+logger:
+  level: INFO
+
+# ---------------------------------------------------------------------------
+# Camera — OV2640 on AI-Thinker ESP32-CAM board
+# ---------------------------------------------------------------------------
+# Pin mapping follows the standard AI-Thinker ESP32-CAM schematic.
+# If you use a different board (e.g. TTGO T-Camera), update the pins.
+# ---------------------------------------------------------------------------
+esp32_camera:
+  name: "Grow Camera"
+  external_clock:
+    pin: GPIO0
+    frequency: 20MHz
+  i2c_pins:
+    sda: GPIO26
+    scl: GPIO27
+  data_pins:
+    - GPIO5   # D0
+    - GPIO18  # D1
+    - GPIO19  # D2
+    - GPIO21  # D3
+    - GPIO36  # D4
+    - GPIO39  # D5
+    - GPIO34  # D6
+    - GPIO35  # D7
+  vsync_pin: GPIO25
+  href_pin: GPIO23
+  pixel_clock_pin: GPIO22
+  reset_pin: GPIO15
+
+  # Image settings — adjust for your grow space lighting.
+  resolution: 1024x768
+  jpeg_quality: 12
+  vertical_flip: false
+  horizontal_mirror: false
+  idle_framerate: 0.2fps       # Low power when nobody is watching.
+  max_framerate: 15fps         # Cap during active streaming.
+
+# ---------------------------------------------------------------------------
+# MJPEG web server — browse to http://<ip>:8081/ for a live stream
+# ---------------------------------------------------------------------------
+esp32_camera_web_server:
+  - port: 8081
+    mode: stream
+
+  # Snapshot endpoint: http://<ip>:8081/snapshot
+  - port: 8081
+    mode: snapshot
+
+# ---------------------------------------------------------------------------
+# Flash LED — GPIO4 on AI-Thinker board
+# ---------------------------------------------------------------------------
+# Exposed as a light entity so Home Assistant can toggle it or use it as a
+# camera flash for snapshots in the dark.
+# ---------------------------------------------------------------------------
+output:
+  - platform: gpio
+    id: flash_output
+    pin: GPIO4
+
+light:
+  - platform: binary
+    id: flash_led
+    name: "Camera Flash LED"
+    output: flash_output
+    icon: "mdi:flash"
+
+# ---------------------------------------------------------------------------
+# Timelapse — capture a snapshot every 60 minutes to the SD card
+# ---------------------------------------------------------------------------
+# The AI-Thinker ESP32-CAM has an on-board micro-SD slot. Images are saved
+# as sequentially numbered JPEGs under /sdcard/timelapse/.
+#
+# To retrieve the files, either pull the SD card or set up an FTP/HTTP
+# file server in a separate automation.
+# ---------------------------------------------------------------------------
+interval:
+  - interval: 60min
+    then:
+      - lambda: |-
+          // Build a filename from the device uptime counter (seconds).
+          // Example: /sdcard/timelapse/img_00012345.jpg
+          static uint32_t frame = 0;
+          char path[64];
+          snprintf(path, sizeof(path), "/sdcard/timelapse/img_%08u.jpg", frame++);
+
+          // Ensure the target directory exists (mkdir is idempotent).
+          mkdir("/sdcard/timelapse", 0755);
+
+          // Request a single frame from the camera and write it to the SD card.
+          auto *cam = id(grow_camera);  // use the camera's internal id
+          camera::CameraImage *image = cam->request_image(camera::CAMERA_IMAGE_JPEG);
+          if (image) {
+            FILE *f = fopen(path, "wb");
+            if (f) {
+              fwrite(image->get_data_buffer(), 1, image->get_data_length(), f);
+              fclose(f);
+              ESP_LOGI("timelapse", "Saved %s (%u bytes)", path, image->get_data_length());
+            } else {
+              ESP_LOGW("timelapse", "Failed to open %s for writing", path);
+            }
+          } else {
+            ESP_LOGW("timelapse", "Camera returned no image");
+          }

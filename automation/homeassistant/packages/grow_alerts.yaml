@@ -1,0 +1,414 @@
+# ==============================================================================
+# Grow OS — Alert & Notification Package
+# Home Assistant Package: grow_alerts.yaml
+#
+# Multi-tier notification system: Info, Warning, Critical.
+# Also handles scheduled reminders for calibration and reservoir changes.
+# Requires: notify.mobile_app, notify.pushover (for critical), light entity.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Input Booleans — Alert state tracking
+# ------------------------------------------------------------------------------
+input_boolean:
+  grow_alert_acknowledged:
+    name: "Alert Acknowledged"
+    icon: mdi:check-circle
+
+# ------------------------------------------------------------------------------
+# Input Datetimes — Tracking last maintenance events
+# ------------------------------------------------------------------------------
+input_datetime:
+  grow_last_calibration:
+    name: "Last Probe Calibration"
+    icon: mdi:tune-vertical
+    has_date: true
+    has_time: false
+
+  grow_last_reservoir_change:
+    name: "Last Reservoir Change"
+    icon: mdi:water-sync
+    has_date: true
+    has_time: false
+
+# ------------------------------------------------------------------------------
+# Automations
+# ------------------------------------------------------------------------------
+automation:
+  # ==========================================================================
+  # TIER 1: INFO — Low-priority informational alerts
+  # ==========================================================================
+
+  - id: grow_alert_info_ph_drift
+    alias: "Grow Alert - Info - pH Drift"
+    description: "Low-priority notification when pH drifts slightly outside range."
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: sensor.grow_ph
+    condition:
+      - condition: template
+        value_template: >-
+          {% set ph = states('sensor.grow_ph') | float(6.0) %}
+          {% set ph_min = states('input_number.grow_target_ph_min') | float(5.8) %}
+          {% set ph_max = states('input_number.grow_target_ph_max') | float(6.2) %}
+          {% set margin = 0.2 %}
+          {{ (ph < ph_min and ph >= ph_min - margin)
+             or (ph > ph_max and ph <= ph_max + margin) }}
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Info"
+          message: >-
+            pH is {{ states('sensor.grow_ph') }} — slightly outside target range
+            ({{ states('input_number.grow_target_ph_min') }}–{{ states('input_number.grow_target_ph_max') }}).
+            Auto-dosing will correct if enabled.
+          data:
+            tag: grow_info_ph
+            group: grow_info
+            importance: low
+            channel: grow_info
+
+  - id: grow_alert_info_ec_drift
+    alias: "Grow Alert - Info - EC Drift"
+    description: "Low-priority notification for minor EC deviation."
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: sensor.grow_compensated_ec
+    condition:
+      - condition: template
+        value_template: >-
+          {% set ec = states('sensor.grow_compensated_ec') | float(0) %}
+          {% set target = states('input_number.grow_target_ec') | float(0) %}
+          {% set dev = (ec - target) | abs %}
+          {{ dev > 0.15 and dev <= 0.3 }}
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Info"
+          message: >-
+            EC is {{ states('sensor.grow_compensated_ec') }} mS/cm
+            (target: {{ states('input_number.grow_target_ec') }}).
+            Minor drift detected.
+          data:
+            tag: grow_info_ec
+            group: grow_info
+            importance: low
+            channel: grow_info
+
+  - id: grow_alert_info_calibration_due
+    alias: "Grow Alert - Info - Calibration Due"
+    description: "Reminds that probe calibration is approaching."
+    mode: single
+    trigger:
+      - platform: time
+        at: "09:00:00"
+    condition:
+      - condition: template
+        value_template: >-
+          {% set last = states('input_datetime.grow_last_calibration') %}
+          {% if last not in ['unknown', 'unavailable'] %}
+            {% set days = (now().date() - strptime(last, '%Y-%m-%d').date()).days %}
+            {{ days >= 12 and days < 14 }}
+          {% else %}
+            false
+          {% endif %}
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Info"
+          message: "pH and EC probe calibration is due in {{ 14 - (now().date() - strptime(states('input_datetime.grow_last_calibration'), '%Y-%m-%d').date()).days }} days."
+          data:
+            tag: grow_info_calibration
+            group: grow_info
+            importance: low
+
+  # ==========================================================================
+  # TIER 2: WARNING — High-priority alerts requiring attention
+  # ==========================================================================
+
+  - id: grow_alert_warning_sensor_limits
+    alias: "Grow Alert - Warning - Sensor Near Limits"
+    description: "Warns when pH or EC approach dangerous limits."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_ph
+        below: 5.2
+      - platform: numeric_state
+        entity_id: sensor.grow_ph
+        above: 6.8
+      - platform: numeric_state
+        entity_id: sensor.grow_compensated_ec
+        above: 2.3
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — WARNING"
+          message: >-
+            Sensor approaching critical limit!
+            pH: {{ states('sensor.grow_ph') }}
+            EC: {{ states('sensor.grow_compensated_ec') }} mS/cm
+            Check and correct immediately.
+          data:
+            tag: grow_warning_sensor
+            group: grow_warnings
+            importance: high
+            channel: grow_warning
+      - service: persistent_notification.create
+        data:
+          title: "Grow OS Warning — Sensor Near Limits"
+          message: >-
+            pH: {{ states('sensor.grow_ph') }} |
+            EC: {{ states('sensor.grow_compensated_ec') }} mS/cm.
+            Approaching dangerous territory. Investigate now.
+          notification_id: grow_warning_sensor
+
+  - id: grow_alert_warning_reservoir_low
+    alias: "Grow Alert - Warning - Reservoir Low"
+    description: "Warns when reservoir drops below 20%."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_reservoir_percent_full
+        below: 20
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — WARNING"
+          message: >-
+            Reservoir at {{ states('sensor.grow_reservoir_percent_full') }}%.
+            Refill soon to avoid pump damage and nutrient imbalance.
+          data:
+            tag: grow_warning_reservoir
+            group: grow_warnings
+            importance: high
+            channel: grow_warning
+      - service: persistent_notification.create
+        data:
+          title: "Grow OS Warning — Reservoir Low"
+          message: "Reservoir level: {{ states('sensor.grow_reservoir_percent_full') }}%. Refill needed."
+          notification_id: grow_warning_reservoir
+
+  # ==========================================================================
+  # TIER 3: CRITICAL — Immediate action required
+  # ==========================================================================
+
+  - id: grow_alert_critical_lockout
+    alias: "Grow Alert - Critical - Lockout Triggered"
+    description: "Maximum urgency alert when safety lockout engages."
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: input_boolean.grow_lockout_active
+        to: "on"
+    action:
+      # Mobile push notification
+      - service: notify.mobile_app
+        data:
+          title: "GROW OS — CRITICAL LOCKOUT"
+          message: >-
+            Safety lockout has been triggered! All dosing halted.
+            pH: {{ states('sensor.grow_ph') }}
+            EC: {{ states('sensor.grow_compensated_ec') }} mS/cm
+            Investigate IMMEDIATELY and manually clear lockout.
+          data:
+            tag: grow_critical_lockout
+            group: grow_critical
+            importance: max
+            channel: grow_critical
+            priority: high
+            ttl: 0
+      # Pushover backup notification
+      - service: notify.pushover
+        data:
+          title: "GROW OS CRITICAL"
+          message: "Safety lockout triggered. All dosing halted. Check grow immediately."
+          data:
+            priority: 1
+            sound: siren
+      # Persistent notification in HA dashboard
+      - service: persistent_notification.create
+        data:
+          title: "CRITICAL — Grow Lockout Active"
+          message: >-
+            Lockout triggered at {{ now().strftime('%Y-%m-%d %H:%M') }}.
+            pH: {{ states('sensor.grow_ph') }} |
+            EC: {{ states('sensor.grow_compensated_ec') }} mS/cm.
+            Dosing is HALTED. Clear lockout after investigation.
+          notification_id: grow_critical_lockout
+      # Flash a light to get physical attention
+      - service: light.turn_on
+        target:
+          entity_id: light.grow_alert_indicator
+        data:
+          flash: long
+
+  - id: grow_alert_critical_sensor_fault
+    alias: "Grow Alert - Critical - Sensor Fault"
+    description: "Alerts when a sensor goes unavailable or reports impossible values."
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: sensor.grow_ph
+        to: "unavailable"
+      - platform: state
+        entity_id: sensor.grow_ec_raw
+        to: "unavailable"
+      - platform: state
+        entity_id: sensor.grow_water_temp
+        to: "unavailable"
+      # Impossible pH reading
+      - platform: numeric_state
+        entity_id: sensor.grow_ph
+        below: 2.0
+      - platform: numeric_state
+        entity_id: sensor.grow_ph
+        above: 12.0
+    action:
+      # Engage lockout immediately on sensor fault
+      - service: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.grow_lockout_active
+      - service: notify.mobile_app
+        data:
+          title: "GROW OS — SENSOR FAULT"
+          message: >-
+            A grow sensor has faulted or is reporting impossible values.
+            Lockout has been automatically engaged.
+            pH: {{ states('sensor.grow_ph') }}
+            EC: {{ states('sensor.grow_ec_raw') }}
+            Water Temp: {{ states('sensor.grow_water_temp') }}
+          data:
+            tag: grow_critical_sensor_fault
+            group: grow_critical
+            importance: max
+            channel: grow_critical
+      - service: notify.pushover
+        data:
+          title: "GROW OS SENSOR FAULT"
+          message: "Sensor fault detected. Lockout engaged. Check probes."
+          data:
+            priority: 1
+            sound: siren
+      - service: persistent_notification.create
+        data:
+          title: "CRITICAL — Sensor Fault"
+          message: "One or more grow sensors are faulted. Lockout active. Check probes and wiring."
+          notification_id: grow_critical_sensor_fault
+      - service: light.turn_on
+        target:
+          entity_id: light.grow_alert_indicator
+        data:
+          flash: long
+
+  # ==========================================================================
+  # Scheduled Reminders
+  # ==========================================================================
+
+  - id: grow_calibration_reminder
+    alias: "Grow - Calibration Reminder"
+    description: "Every 14 days, remind to calibrate pH and EC probes."
+    mode: single
+    trigger:
+      - platform: time
+        at: "09:00:00"
+    condition:
+      - condition: template
+        value_template: >-
+          {% set last = states('input_datetime.grow_last_calibration') %}
+          {% if last not in ['unknown', 'unavailable'] %}
+            {{ (now().date() - strptime(last, '%Y-%m-%d').date()).days >= 14 }}
+          {% else %}
+            true
+          {% endif %}
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Calibration Due"
+          message: >-
+            It has been 14+ days since your last pH/EC probe calibration.
+            Calibrate probes with fresh buffer solutions to maintain accuracy.
+          data:
+            tag: grow_calibration_reminder
+            group: grow_reminders
+            importance: default
+      - service: persistent_notification.create
+        data:
+          title: "Calibration Reminder"
+          message: "pH and EC probe calibration is overdue. Calibrate with fresh buffer solutions."
+          notification_id: grow_calibration_reminder
+
+  - id: grow_reservoir_change_reminder
+    alias: "Grow - Reservoir Change Reminder"
+    description: "Every 7 days, remind to do a full reservoir change."
+    mode: single
+    trigger:
+      - platform: time
+        at: "08:00:00"
+    condition:
+      - condition: template
+        value_template: >-
+          {% set last = states('input_datetime.grow_last_reservoir_change') %}
+          {% if last not in ['unknown', 'unavailable'] %}
+            {{ (now().date() - strptime(last, '%Y-%m-%d').date()).days >= 7 }}
+          {% else %}
+            true
+          {% endif %}
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Reservoir Change Due"
+          message: >-
+            It has been 7+ days since the last reservoir change.
+            Drain, clean, and refill with fresh nutrient solution.
+          data:
+            tag: grow_reservoir_change
+            group: grow_reminders
+            importance: default
+      - service: persistent_notification.create
+        data:
+          title: "Reservoir Change Reminder"
+          message: "Weekly reservoir change is due. Drain, scrub, and refill."
+          notification_id: grow_reservoir_change
+
+  - id: grow_weekly_report
+    alias: "Grow - Weekly Report"
+    description: "Sunday at 08:00, sends a summary of the week's readings."
+    mode: single
+    trigger:
+      - platform: time
+        at: "08:00:00"
+    condition:
+      - condition: time
+        weekday:
+          - sun
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Weekly Report"
+          message: >-
+            Week {{ states('input_number.grow_current_week') }} Summary:
+
+            pH: {{ states('sensor.grow_ph') }}
+            (target: {{ states('input_number.grow_target_ph_min') }}–{{ states('input_number.grow_target_ph_max') }})
+
+            EC: {{ states('sensor.grow_compensated_ec') }} mS/cm
+            (target: {{ states('input_number.grow_target_ec') }})
+
+            Temp: {{ states('sensor.grow_tent_temperature') }}°C
+            RH: {{ states('sensor.grow_tent_humidity') }}%
+            VPD: {{ states('sensor.grow_vpd') }} kPa
+            CO2: {{ states('sensor.grow_co2') }} ppm
+
+            Reservoir: {{ states('sensor.grow_reservoir_percent_full') }}%
+            Dosing: {{ states('input_boolean.grow_dosing_enabled') }}
+            Lockout: {{ states('input_boolean.grow_lockout_active') }}
+
+            Medium: {{ states('input_select.grow_medium') }}
+            Water Source: {{ states('input_select.grow_water_source') }}
+          data:
+            tag: grow_weekly_report
+            group: grow_reports
+            importance: default

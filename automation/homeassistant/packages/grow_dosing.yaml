@@ -1,0 +1,250 @@
+# ==============================================================================
+# Grow OS — Dosing Automation Package
+# Home Assistant Package: grow_dosing.yaml
+#
+# Controls nutrient dosing, EC/pH monitoring, and reservoir management.
+# Requires: ESPHome sensors for EC, pH, water temp, water level.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Input Numbers — User-configurable grow parameters
+# ------------------------------------------------------------------------------
+input_number:
+  grow_current_week:
+    name: "Grow Current Week"
+    icon: mdi:calendar-week
+    min: 1
+    max: 16
+    step: 1
+    mode: slider
+    unit_of_measurement: "wk"
+
+  grow_reservoir_liters:
+    name: "Reservoir Volume"
+    icon: mdi:water
+    min: 10
+    max: 500
+    step: 10
+    mode: slider
+    unit_of_measurement: "L"
+
+  grow_target_ec:
+    name: "Target EC"
+    icon: mdi:flash-outline
+    min: 0.4
+    max: 2.5
+    step: 0.1
+    mode: slider
+    unit_of_measurement: "mS/cm"
+
+  grow_target_ph_min:
+    name: "Target pH Minimum"
+    icon: mdi:arrow-down-bold-circle
+    min: 5.0
+    max: 7.0
+    step: 0.1
+    initial: 5.8
+    mode: slider
+
+  grow_target_ph_max:
+    name: "Target pH Maximum"
+    icon: mdi:arrow-up-bold-circle
+    min: 5.0
+    max: 7.0
+    step: 0.1
+    initial: 6.2
+    mode: slider
+
+# ------------------------------------------------------------------------------
+# Input Selects — Growing medium and water source
+# ------------------------------------------------------------------------------
+input_select:
+  grow_medium:
+    name: "Growing Medium"
+    icon: mdi:sprout
+    options:
+      - coco
+      - soil
+      - dwc
+      - nft
+      - ebb
+      - aero
+
+  grow_water_source:
+    name: "Water Source"
+    icon: mdi:water-pump
+    options:
+      - "RO"
+      - "Soft Tap"
+      - "Medium Tap"
+      - "Hard Tap"
+      - "Well"
+
+# ------------------------------------------------------------------------------
+# Input Booleans — System state flags
+# ------------------------------------------------------------------------------
+input_boolean:
+  grow_dosing_enabled:
+    name: "Dosing Enabled"
+    icon: mdi:beaker-check
+
+  grow_lockout_active:
+    name: "Lockout Active"
+    icon: mdi:lock-alert
+    # When true, all dosing halts until manually cleared
+
+# ------------------------------------------------------------------------------
+# Template Sensors — Derived measurements
+# ------------------------------------------------------------------------------
+template:
+  - sensor:
+      # EC compensated for water temperature
+      # Standard reference temperature is 25°C; coefficient ~2% per °C
+      - name: "Grow Compensated EC"
+        unique_id: grow_compensated_ec
+        unit_of_measurement: "mS/cm"
+        device_class: "volatile_organic_compounds"
+        icon: mdi:flash-triangle
+        state: >-
+          {% set raw_ec = states('sensor.grow_ec_raw') | float(0) %}
+          {% set temp = states('sensor.grow_water_temp') | float(25) %}
+          {% set coefficient = 0.02 %}
+          {% set reference_temp = 25.0 %}
+          {% if raw_ec > 0 %}
+            {{ (raw_ec / (1 + coefficient * (temp - reference_temp))) | round(2) }}
+          {% else %}
+            0
+          {% endif %}
+        availability: >-
+          {{ states('sensor.grow_ec_raw') | float(none) is not none
+             and states('sensor.grow_water_temp') | float(none) is not none }}
+
+      # Reservoir fill percentage based on ultrasonic/pressure sensor
+      - name: "Grow Reservoir Percent Full"
+        unique_id: grow_reservoir_percent_full
+        unit_of_measurement: "%"
+        icon: mdi:gauge
+        state: >-
+          {% set current = states('sensor.grow_water_level') | float(0) %}
+          {% set capacity = states('input_number.grow_reservoir_liters') | float(1) %}
+          {% set pct = (current / capacity * 100) | round(1) %}
+          {{ [0, [pct, 100] | min] | max }}
+        availability: >-
+          {{ states('sensor.grow_water_level') | float(none) is not none }}
+
+# ------------------------------------------------------------------------------
+# Automations
+# ------------------------------------------------------------------------------
+automation:
+  # --- Auto-Dose Cycle ---
+  # Runs on a periodic interval; interval varies by growth stage.
+  # Seedling/clone: every 6h, veg: every 4h, flower: every 3h, flush: disabled.
+  - id: grow_auto_dose_cycle
+    alias: "Grow - Auto-Dose Cycle"
+    description: >-
+      Periodically triggers the dosing sequence based on the current growth
+      stage. Checks safety lockout and sensor bounds before dosing.
+    mode: single
+    trigger:
+      - platform: time_pattern
+        # Runs every hour; the condition filters to the correct interval
+        hours: "/1"
+    condition:
+      # Dosing must be enabled
+      - condition: state
+        entity_id: input_boolean.grow_dosing_enabled
+        state: "on"
+      # Lockout must not be active
+      - condition: state
+        entity_id: input_boolean.grow_lockout_active
+        state: "off"
+      # EC sensor must be reporting
+      - condition: numeric_state
+        entity_id: sensor.grow_compensated_ec
+        above: 0
+      # pH sensor must be in a sane range
+      - condition: numeric_state
+        entity_id: sensor.grow_ph
+        above: 3.0
+        below: 9.0
+      # Reservoir must have enough water (>10%)
+      - condition: numeric_state
+        entity_id: sensor.grow_reservoir_percent_full
+        above: 10
+      # Interval gate: only dose at the correct hour interval for the stage
+      - condition: template
+        value_template: >-
+          {% set week = states('input_number.grow_current_week') | int(1) %}
+          {% set hour = now().hour %}
+          {% if week <= 2 %}
+            {{ hour % 6 == 0 }}
+          {% elif week <= 8 %}
+            {{ hour % 4 == 0 }}
+          {% elif week < 14 %}
+            {{ hour % 3 == 0 }}
+          {% else %}
+            false
+          {% endif %}
+    action:
+      - service: script.grow_dose_sequence
+        data: {}
+
+  # --- EC Drift Monitor ---
+  # Fires when the compensated EC deviates more than 0.3 mS/cm from target.
+  - id: grow_ec_drift_monitor
+    alias: "Grow - EC Drift Monitor"
+    description: "Alerts when EC drifts more than 0.3 mS/cm from the target."
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: sensor.grow_compensated_ec
+    condition:
+      - condition: template
+        value_template: >-
+          {% set current = states('sensor.grow_compensated_ec') | float(0) %}
+          {% set target = states('input_number.grow_target_ec') | float(0) %}
+          {{ (current - target) | abs > 0.3 }}
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — EC Drift"
+          message: >-
+            EC has drifted to {{ states('sensor.grow_compensated_ec') }} mS/cm.
+            Target: {{ states('input_number.grow_target_ec') }} mS/cm.
+            Deviation: {{ ((states('sensor.grow_compensated_ec') | float(0))
+              - (states('input_number.grow_target_ec') | float(0))) | round(2) }} mS/cm.
+          data:
+            tag: grow_ec_drift
+            group: grow_alerts
+            importance: high
+
+  # --- pH Drift Monitor ---
+  # Fires when pH goes outside the target min/max window.
+  - id: grow_ph_drift_monitor
+    alias: "Grow - pH Drift Monitor"
+    description: "Alerts when pH drifts outside the target min/max range."
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: sensor.grow_ph
+    condition:
+      - condition: or
+        conditions:
+          - condition: numeric_state
+            entity_id: sensor.grow_ph
+            below: input_number.grow_target_ph_min
+          - condition: numeric_state
+            entity_id: sensor.grow_ph
+            above: input_number.grow_target_ph_max
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — pH Drift"
+          message: >-
+            pH is {{ states('sensor.grow_ph') }}.
+            Target range: {{ states('input_number.grow_target_ph_min') }}
+            – {{ states('input_number.grow_target_ph_max') }}.
+          data:
+            tag: grow_ph_drift
+            group: grow_alerts
+            importance: high

@@ -1,0 +1,172 @@
+# =============================================================================
+# Grow OS — Environment Sensor Node (ESP32)
+# =============================================================================
+# Monitors the grow room atmosphere: temperature, humidity, barometric
+# pressure, CO2 concentration, light intensity (PPFD approximation), and
+# computed Vapor Pressure Deficit (VPD).
+#
+# Hardware:
+#   - BME280  (I2C) — temperature, humidity, pressure
+#   - MH-Z19B (UART) — CO2 (NDIR)
+#   - BH1750  (I2C) — ambient light / PPFD approximation
+# =============================================================================
+
+esphome:
+  name: grow-environment
+  friendly_name: "Grow Environment Sensor"
+  platform: ESP32
+  board: esp32dev
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  ap:
+    ssid: "Grow-Environment-AP"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+# ---------------------------------------------------------------------------
+# Management interfaces
+# ---------------------------------------------------------------------------
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  platform: esphome
+  password: !secret ota_password
+
+logger:
+  level: INFO
+
+# ---------------------------------------------------------------------------
+# I2C bus — shared by BME280 and BH1750
+# ---------------------------------------------------------------------------
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+
+# ---------------------------------------------------------------------------
+# UART — MH-Z19B CO2 sensor
+# ---------------------------------------------------------------------------
+uart:
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 9600
+
+# ---------------------------------------------------------------------------
+# Sensors
+# ---------------------------------------------------------------------------
+sensor:
+  # -- BME280: temperature, humidity, pressure -----------------------------
+  # Default I2C address is 0x76 (SDO to GND). Use 0x77 if SDO is tied high.
+  - platform: bme280_i2c
+    address: 0x76
+    update_interval: 30s
+
+    temperature:
+      id: bme_temperature
+      name: "Grow Room Temperature"
+      accuracy_decimals: 1
+      unit_of_measurement: "°C"
+      icon: "mdi:thermometer"
+      oversampling: 16x
+
+    humidity:
+      id: bme_humidity
+      name: "Grow Room Humidity"
+      accuracy_decimals: 1
+      unit_of_measurement: "%"
+      icon: "mdi:water-percent"
+      oversampling: 16x
+
+    pressure:
+      id: bme_pressure
+      name: "Grow Room Pressure"
+      accuracy_decimals: 1
+      unit_of_measurement: "hPa"
+      icon: "mdi:gauge"
+      oversampling: 16x
+
+  # -- MH-Z19B: NDIR CO2 sensor -------------------------------------------
+  - platform: mhz19
+    id: co2_sensor
+    co2:
+      name: "Grow Room CO2"
+      accuracy_decimals: 0
+      unit_of_measurement: "ppm"
+      icon: "mdi:molecule-co2"
+    temperature:
+      name: "MH-Z19B Internal Temp"
+      # The MH-Z19B's built-in thermistor is not very accurate; use BME280
+      # for authoritative temperature.
+      internal: true
+    update_interval: 30s
+    automatic_baseline_calibration: false
+
+  # -- BH1750: ambient light intensity ------------------------------------
+  # Raw output is in lux. We expose both the raw lux value and an
+  # approximate PPFD (Photosynthetic Photon Flux Density) via a template
+  # sensor below.
+  - platform: bh1750
+    id: light_lux
+    name: "Grow Room Illuminance"
+    address: 0x23
+    update_interval: 30s
+    accuracy_decimals: 0
+    unit_of_measurement: "lx"
+    icon: "mdi:brightness-5"
+
+  # -- Approximate PPFD from BH1750 lux -----------------------------------
+  # Conversion factor depends on the light source spectrum.
+  #   Full-spectrum LED grow light ≈ 0.0185 µmol/m²/s per lux
+  #   HPS                         ≈ 0.0130
+  #   Sunlight                    ≈ 0.0185
+  # Adjust the multiplier to match your fixture.
+  - platform: template
+    id: ppfd_approx
+    name: "Grow Room PPFD (approx)"
+    unit_of_measurement: "µmol/m²/s"
+    icon: "mdi:white-balance-sunny"
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      const float LUX_TO_PPFD = 0.0185;  // Adjust for your light source.
+      if (id(light_lux).has_state()) {
+        return id(light_lux).state * LUX_TO_PPFD;
+      }
+      return NAN;
+
+  # -- VPD (Vapor Pressure Deficit) ----------------------------------------
+  # VPD tells you how aggressively the air is pulling moisture from the
+  # leaves. Ideal ranges:
+  #   Seedling / clone: 0.4 – 0.8 kPa
+  #   Vegetative:       0.8 – 1.2 kPa
+  #   Flowering:        1.0 – 1.5 kPa
+  #
+  # Formula:
+  #   SVP = 0.6108 * exp(17.27 * T / (T + 237.3))   [kPa]
+  #   VPD = SVP * (1 - RH / 100)                     [kPa]
+  # where T = temperature in °C and RH = relative humidity in %.
+  - platform: template
+    id: vpd
+    name: "Grow Room VPD"
+    unit_of_measurement: "kPa"
+    icon: "mdi:water-thermometer"
+    accuracy_decimals: 2
+    update_interval: 30s
+    lambda: |-
+      if (id(bme_temperature).has_state() && id(bme_humidity).has_state()) {
+        float temp = id(bme_temperature).state;
+        float humidity = id(bme_humidity).state;
+        float svp = 0.6108 * exp(17.27 * temp / (temp + 237.3));
+        float vpd_val = svp * (1.0 - humidity / 100.0);
+        return vpd_val;
+      }
+      return NAN;

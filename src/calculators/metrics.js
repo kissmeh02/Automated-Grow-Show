@@ -16,24 +16,37 @@ import {
   SQFT_THRESHOLDS,
   LITERS_PER_PLANT,
   RESERVOIR_ROUND_TO,
-  TENT_CONFIGS
+  TENT_CONFIGS,
+  TENT_SIZE_OPTIONS
 } from '../config/constants.js';
 
 /**
  * Calculate all grow metrics from plant count and configuration state.
  * @param {number} plantCount - Number of plants
- * @param {{style: string, potSize: number, light: string}} state - Grow configuration
+ * @param {{style: string, potSize: number, light: string, tentSize?: string}} state - Grow configuration
  * @returns {{tents: number, totalSqft: number, totalWatts: number, estYield: number, resVol: number, weeks: number, baseCost: number, powerMo: number}}
  */
 export function calcMetrics(plantCount, state) {
-  const sqftPerPlant = state.style === 'sog'
-    ? 1
-    : SQFT_THRESHOLDS.find(t => state.potSize <= t.maxGallons).sqft;
+  const selectedTent = state.tentSize && state.tentSize !== 'auto'
+    ? TENT_SIZE_OPTIONS.find(t => t.id === state.tentSize)
+    : null;
 
-  const totalSqft = plantCount * sqftPerPlant;
+  let totalSqft;
+  let tents;
 
-  const tentMultiplier = state.style === 'perpetual' ? 0.5 : 1;
-  const tents = Math.ceil(totalSqft / (TENT_SQFT * tentMultiplier));
+  if (selectedTent) {
+    const tentSqft = selectedTent.sqft;
+    const tentMultiplier = state.style === 'perpetual' ? 2 : 1;
+    tents = tentMultiplier;
+    totalSqft = tentSqft * tents;
+  } else {
+    const sqftPerPlant = state.style === 'sog'
+      ? 1
+      : SQFT_THRESHOLDS.find(t => state.potSize <= t.maxGallons).sqft;
+    totalSqft = plantCount * sqftPerPlant;
+    const tentMultiplier = state.style === 'perpetual' ? 0.5 : 1;
+    tents = Math.ceil(totalSqft / (TENT_SQFT * tentMultiplier));
+  }
 
   const wattsPerSqft = WATTS_PER_SQFT[state.light] || 35;
   const totalWatts = Math.round(totalSqft * wattsPerSqft / 100) * 100;

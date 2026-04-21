@@ -1,0 +1,328 @@
+# ==============================================================================
+# Grow OS — Scheduling & Stage Management Package
+# Home Assistant Package: grow_scheduling.yaml
+#
+# Tracks grow stages based on start date, auto-transitions environment/nutrient
+# targets, and handles harvest-phase logic.
+# Requires: Other grow_* packages to be loaded.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Input Datetime — Grow cycle start date
+# ------------------------------------------------------------------------------
+input_datetime:
+  grow_start_date:
+    name: "Grow Start Date"
+    icon: mdi:calendar-start
+    has_date: true
+    has_time: false
+
+# ------------------------------------------------------------------------------
+# Template Sensors — Calculated week and stage
+# ------------------------------------------------------------------------------
+template:
+  - sensor:
+      # Current grow week calculated from start date
+      - name: "Grow Calculated Week"
+        unique_id: grow_calculated_week
+        unit_of_measurement: "wk"
+        icon: mdi:calendar-week
+        state: >-
+          {% set start = states('input_datetime.grow_start_date') %}
+          {% if start not in ['unknown', 'unavailable'] %}
+            {% set start_date = strptime(start, '%Y-%m-%d').date() %}
+            {% set days = (now().date() - start_date).days %}
+            {% if days >= 0 %}
+              {{ (days // 7) + 1 }}
+            {% else %}
+              0
+            {% endif %}
+          {% else %}
+            0
+          {% endif %}
+        availability: >-
+          {{ states('input_datetime.grow_start_date') not in ['unknown', 'unavailable'] }}
+
+      # Human-readable stage name
+      - name: "Grow Stage Name"
+        unique_id: grow_stage_name
+        icon: mdi:sprout
+        state: >-
+          {% set week = states('sensor.grow_calculated_week') | int(0) %}
+          {% if week == 0 %}
+            Not Started
+          {% elif week <= 2 %}
+            Seedling / Clone
+          {% elif week <= 4 %}
+            Early Veg
+          {% elif week <= 8 %}
+            Late Veg
+          {% elif week <= 10 %}
+            Transition / Stretch
+          {% elif week <= 13 %}
+            Peak Flower
+          {% elif week == 14 %}
+            Flush
+          {% elif week <= 16 %}
+            Harvest Window
+          {% else %}
+            Complete
+          {% endif %}
+
+      # Days since start
+      - name: "Grow Days Elapsed"
+        unique_id: grow_days_elapsed
+        unit_of_measurement: "days"
+        icon: mdi:counter
+        state: >-
+          {% set start = states('input_datetime.grow_start_date') %}
+          {% if start not in ['unknown', 'unavailable'] %}
+            {{ (now().date() - strptime(start, '%Y-%m-%d').date()).days }}
+          {% else %}
+            0
+          {% endif %}
+
+# ------------------------------------------------------------------------------
+# Automations
+# ------------------------------------------------------------------------------
+automation:
+  # --- Stage Transition ---
+  # When the calculated week changes, update all targets for the new stage
+  # and notify the grower.
+  - id: grow_stage_transition
+    alias: "Grow - Stage Transition"
+    description: >-
+      Detects when the grow week changes and updates EC, pH, environment
+      targets to match the new growth stage.
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: sensor.grow_calculated_week
+    condition:
+      # Only fire on real numeric changes, not unavailable transitions
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state.state | int(0) > 0
+             and trigger.from_state.state | int(0) > 0
+             and trigger.to_state.state != trigger.from_state.state }}
+    action:
+      - variables:
+          week: "{{ trigger.to_state.state | int(1) }}"
+      # Update EC target based on stage
+      # Seedling: 0.4-0.6, Early Veg: 0.8-1.0, Late Veg: 1.0-1.4,
+      # Transition: 1.2-1.6, Peak Flower: 1.4-2.0, Flush: 0.0
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_target_ec
+        data:
+          value: >-
+            {% if week <= 2 %}
+              0.5
+            {% elif week <= 4 %}
+              0.9
+            {% elif week <= 8 %}
+              1.2
+            {% elif week <= 10 %}
+              1.4
+            {% elif week <= 13 %}
+              1.8
+            {% elif week == 14 %}
+              0.4
+            {% else %}
+              0.4
+            {% endif %}
+      # Update pH targets based on medium and stage
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_target_ph_min
+        data:
+          value: >-
+            {% if week <= 2 %}
+              5.8
+            {% elif week <= 8 %}
+              5.8
+            {% elif week <= 13 %}
+              6.0
+            {% else %}
+              5.8
+            {% endif %}
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_target_ph_max
+        data:
+          value: >-
+            {% if week <= 2 %}
+              6.2
+            {% elif week <= 8 %}
+              6.2
+            {% elif week <= 13 %}
+              6.5
+            {% else %}
+              6.2
+            {% endif %}
+      # Update temperature targets
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_target_temp_day
+        data:
+          value: >-
+            {% if week <= 2 %}
+              25
+            {% elif week <= 8 %}
+              26
+            {% elif week <= 13 %}
+              24
+            {% else %}
+              22
+            {% endif %}
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_target_temp_night
+        data:
+          value: >-
+            {% if week <= 2 %}
+              22
+            {% elif week <= 8 %}
+              22
+            {% elif week <= 13 %}
+              20
+            {% else %}
+              18
+            {% endif %}
+      # Update humidity target
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_target_rh
+        data:
+          value: >-
+            {% if week <= 2 %}
+              70
+            {% elif week <= 4 %}
+              65
+            {% elif week <= 8 %}
+              55
+            {% elif week <= 13 %}
+              45
+            {% else %}
+              40
+            {% endif %}
+      # Update CO2 target
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_co2_target
+        data:
+          value: >-
+            {% if week <= 2 %}
+              600
+            {% elif week <= 8 %}
+              1000
+            {% elif week <= 13 %}
+              1200
+            {% else %}
+              400
+            {% endif %}
+      # Sync the manual week input
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_current_week
+        data:
+          value: "{{ week }}"
+      # Notify about the stage transition
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Stage Transition"
+          message: >-
+            Entering Week {{ week }} — {{ states('sensor.grow_stage_name') }}.
+
+            Updated targets:
+            EC: {{ states('input_number.grow_target_ec') }} mS/cm
+            pH: {{ states('input_number.grow_target_ph_min') }}–{{ states('input_number.grow_target_ph_max') }}
+            Temp: {{ states('input_number.grow_target_temp_day') }}°C day / {{ states('input_number.grow_target_temp_night') }}°C night
+            RH: {{ states('input_number.grow_target_rh') }}%
+            CO2: {{ states('input_number.grow_co2_target') }} ppm
+          data:
+            tag: grow_stage_transition
+            group: grow_reports
+            importance: high
+
+  # --- Harvest Ready Alert ---
+  # When week >= 14, daily reminder to check trichomes.
+  - id: grow_harvest_ready_alert
+    alias: "Grow - Harvest Ready Alert"
+    description: "Daily trichome check reminder once plants enter harvest window."
+    mode: single
+    trigger:
+      - platform: time
+        at: "10:00:00"
+    condition:
+      - condition: numeric_state
+        entity_id: sensor.grow_calculated_week
+        above: 13
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Trichome Check"
+          message: >-
+            Week {{ states('sensor.grow_calculated_week') }} — Harvest window!
+            Check trichomes with loupe/microscope:
+            - Clear = not ready
+            - Cloudy = peak THC
+            - Amber = more CBN/body effect
+            Target: ~70% cloudy, ~20% amber for balanced harvest.
+          data:
+            tag: grow_harvest_check
+            group: grow_reminders
+            importance: default
+
+  # --- Flush Start ---
+  # When week reaches 14, automatically disable nutrient dosing
+  # and switch to plain water.
+  - id: grow_flush_start
+    alias: "Grow - Flush Start"
+    description: >-
+      Automatically disables nutrient dosing and drops EC target to plain-water
+      levels when the grow reaches week 14.
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_calculated_week
+        above: 13
+    condition:
+      # Only trigger once — check that dosing is currently enabled
+      - condition: state
+        entity_id: input_boolean.grow_dosing_enabled
+        state: "on"
+    action:
+      # Disable nutrient dosing
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.grow_dosing_enabled
+      # Set EC target to near-zero (plain water with minimal residual)
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.grow_target_ec
+        data:
+          value: 0.4
+      # Notify the grower
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — Flush Started"
+          message: >-
+            Week 14 reached. Pre-harvest flush has been initiated:
+            - Nutrient dosing: DISABLED
+            - EC target: 0.4 mS/cm (plain water)
+            - Duration: 7-14 days recommended
+
+            Run plain pH-adjusted water through the medium.
+            Monitor runoff EC — flush is complete when runoff EC < 0.5 mS/cm.
+          data:
+            tag: grow_flush_start
+            group: grow_reports
+            importance: high
+      - service: persistent_notification.create
+        data:
+          title: "Flush Phase Active"
+          message: >-
+            Pre-harvest flush started at week 14. Nutrient dosing disabled.
+            Run plain water until runoff EC < 0.5 mS/cm.
+          notification_id: grow_flush_active

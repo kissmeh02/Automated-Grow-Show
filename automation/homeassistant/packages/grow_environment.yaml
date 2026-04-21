@@ -1,0 +1,328 @@
+# ==============================================================================
+# Grow OS — Environment Control Package
+# Home Assistant Package: grow_environment.yaml
+#
+# Manages temperature, humidity, VPD, CO2, and light scheduling.
+# Requires: temp/humidity sensor, exhaust fan, humidifier, CO2 solenoid, lights.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Input Numbers — Climate targets
+# ------------------------------------------------------------------------------
+input_number:
+  grow_target_temp_day:
+    name: "Target Temp (Day)"
+    icon: mdi:thermometer-high
+    min: 18
+    max: 32
+    step: 0.5
+    mode: slider
+    unit_of_measurement: "°C"
+
+  grow_target_temp_night:
+    name: "Target Temp (Night)"
+    icon: mdi:thermometer-low
+    min: 15
+    max: 28
+    step: 0.5
+    mode: slider
+    unit_of_measurement: "°C"
+
+  grow_target_rh:
+    name: "Target Relative Humidity"
+    icon: mdi:water-percent
+    min: 30
+    max: 80
+    step: 1
+    mode: slider
+    unit_of_measurement: "%"
+
+  grow_co2_target:
+    name: "CO2 Target"
+    icon: mdi:molecule-co2
+    min: 400
+    max: 1500
+    step: 50
+    mode: slider
+    unit_of_measurement: "ppm"
+
+# ------------------------------------------------------------------------------
+# Input Booleans — Light state tracking
+# ------------------------------------------------------------------------------
+input_boolean:
+  grow_lights_on:
+    name: "Grow Lights On"
+    icon: mdi:lightbulb-on
+
+# ------------------------------------------------------------------------------
+# Template Sensors — VPD calculation
+# ------------------------------------------------------------------------------
+template:
+  - sensor:
+      # Vapour Pressure Deficit (VPD) in kPa
+      # Uses the Magnus formula for saturation vapour pressure
+      - name: "Grow VPD"
+        unique_id: grow_vpd
+        unit_of_measurement: "kPa"
+        icon: mdi:waves-arrow-up
+        state: >-
+          {% set temp = states('sensor.grow_tent_temperature') | float(25) %}
+          {% set rh = states('sensor.grow_tent_humidity') | float(50) %}
+          {% set leaf_offset = 2.0 %}
+          {% set leaf_temp = temp - leaf_offset %}
+          {% set svp_air = 0.6108 * e ** (17.27 * temp / (temp + 237.3)) %}
+          {% set svp_leaf = 0.6108 * e ** (17.27 * leaf_temp / (leaf_temp + 237.3)) %}
+          {% set vpd = svp_leaf - (svp_air * rh / 100) %}
+          {{ vpd | round(2) }}
+        availability: >-
+          {{ states('sensor.grow_tent_temperature') | float(none) is not none
+             and states('sensor.grow_tent_humidity') | float(none) is not none }}
+
+# ------------------------------------------------------------------------------
+# Automations
+# ------------------------------------------------------------------------------
+automation:
+  # --- VPD Fan Control ---
+  # Adjusts exhaust fan speed to keep VPD in the ideal range.
+  # Ideal VPD: seedling 0.4-0.8, veg 0.8-1.2, flower 1.0-1.5 kPa.
+  - id: grow_vpd_fan_control
+    alias: "Grow - VPD Fan Control"
+    description: >-
+      Continuously adjusts exhaust fan speed based on VPD deviation from the
+      optimal range for the current growth stage.
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: sensor.grow_vpd
+    condition:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: sensor.grow_vpd
+            state: "unavailable"
+    action:
+      - variables:
+          vpd: "{{ states('sensor.grow_vpd') | float(1.0) }}"
+          week: "{{ states('input_number.grow_current_week') | int(1) }}"
+          # Target VPD midpoint by stage
+          target_vpd: >-
+            {% if week <= 2 %}
+              0.6
+            {% elif week <= 8 %}
+              1.0
+            {% else %}
+              1.2
+            {% endif %}
+          deviation: "{{ (vpd - target_vpd) | abs }}"
+          # Map deviation to fan speed: higher deviation = higher fan speed
+          # Minimum 20% to maintain airflow, max 100%
+          fan_speed: >-
+            {% set base = 30 %}
+            {% set scale = 50 %}
+            {% set speed = base + (deviation * scale / 0.5 * 100) | int %}
+            {{ [[speed, 100] | min, 20] | max }}
+      - service: fan.set_percentage
+        target:
+          entity_id: fan.grow_tent_exhaust
+        data:
+          percentage: "{{ fan_speed }}"
+
+  # --- Humidity Control ---
+  # Simple on/off hysteresis for the humidifier.
+  - id: grow_humidity_control_on
+    alias: "Grow - Humidity Control (On)"
+    description: "Turns humidifier on when RH drops below target minus 3%."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_tent_humidity
+        below: input_number.grow_target_rh
+        # 3% hysteresis band to prevent rapid cycling
+        value_template: >-
+          {{ states('input_number.grow_target_rh') | float(50) - 3 }}
+    action:
+      - service: switch.turn_on
+        target:
+          entity_id: switch.grow_humidifier
+
+  - id: grow_humidity_control_off
+    alias: "Grow - Humidity Control (Off)"
+    description: "Turns humidifier off when RH reaches target."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_tent_humidity
+        above: input_number.grow_target_rh
+    action:
+      - service: switch.turn_off
+        target:
+          entity_id: switch.grow_humidifier
+
+  # --- CO2 Control ---
+  # Injects CO2 only when lights are on and level is below target.
+  - id: grow_co2_control_on
+    alias: "Grow - CO2 Inject"
+    description: "Opens CO2 solenoid when lights on and CO2 below target."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_co2
+        below: input_number.grow_co2_target
+    condition:
+      - condition: state
+        entity_id: input_boolean.grow_lights_on
+        state: "on"
+    action:
+      - service: switch.turn_on
+        target:
+          entity_id: switch.grow_co2_solenoid
+
+  - id: grow_co2_control_off
+    alias: "Grow - CO2 Stop"
+    description: "Closes CO2 solenoid when CO2 reaches target or lights turn off."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_co2
+        above: input_number.grow_co2_target
+      - platform: state
+        entity_id: input_boolean.grow_lights_on
+        to: "off"
+    action:
+      - service: switch.turn_off
+        target:
+          entity_id: switch.grow_co2_solenoid
+
+  # --- Light Schedule: Vegetative (18/6) ---
+  # Lights on at 06:00, off at 00:00 (midnight)
+  - id: grow_light_schedule_veg_on
+    alias: "Grow - Light Schedule Veg (On)"
+    description: "Turns grow lights on at 06:00 for 18/6 vegetative schedule."
+    mode: single
+    trigger:
+      - platform: time
+        at: "06:00:00"
+    condition:
+      # Only active during veg weeks (1-8)
+      - condition: numeric_state
+        entity_id: input_number.grow_current_week
+        below: 9
+    action:
+      - service: light.turn_on
+        target:
+          entity_id: light.grow_light
+        data:
+          brightness_pct: 100
+      - service: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.grow_lights_on
+
+  - id: grow_light_schedule_veg_off
+    alias: "Grow - Light Schedule Veg (Off)"
+    description: "Turns grow lights off at 00:00 for 18/6 vegetative schedule."
+    mode: single
+    trigger:
+      - platform: time
+        at: "00:00:00"
+    condition:
+      - condition: numeric_state
+        entity_id: input_number.grow_current_week
+        below: 9
+    action:
+      - service: light.turn_off
+        target:
+          entity_id: light.grow_light
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.grow_lights_on
+
+  # --- Light Schedule: Flower (12/12) ---
+  # Lights on at 06:00, off at 18:00
+  - id: grow_light_schedule_flower_on
+    alias: "Grow - Light Schedule Flower (On)"
+    description: "Turns grow lights on at 06:00 for 12/12 flower schedule."
+    mode: single
+    trigger:
+      - platform: time
+        at: "06:00:00"
+    condition:
+      # Active during flower weeks (9+)
+      - condition: numeric_state
+        entity_id: input_number.grow_current_week
+        above: 8
+    action:
+      - service: light.turn_on
+        target:
+          entity_id: light.grow_light
+        data:
+          brightness_pct: 100
+      - service: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.grow_lights_on
+
+  - id: grow_light_schedule_flower_off
+    alias: "Grow - Light Schedule Flower (Off)"
+    description: "Turns grow lights off at 18:00 for 12/12 flower schedule."
+    mode: single
+    trigger:
+      - platform: time
+        at: "18:00:00"
+    condition:
+      - condition: numeric_state
+        entity_id: input_number.grow_current_week
+        above: 8
+    action:
+      - service: light.turn_off
+        target:
+          entity_id: light.grow_light
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.grow_lights_on
+
+  # --- Temperature Alert ---
+  # Notifies if temperature exceeds safe bounds.
+  - id: grow_temperature_alert_high
+    alias: "Grow - Temperature Alert (High)"
+    description: "Alerts when tent temperature exceeds 30°C."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_tent_temperature
+        above: 30
+        for:
+          minutes: 2
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — HIGH TEMP"
+          message: >-
+            Tent temperature is {{ states('sensor.grow_tent_temperature') }}°C!
+            Threshold: 30°C. Check ventilation immediately.
+          data:
+            tag: grow_temp_high
+            group: grow_alerts
+            importance: high
+            channel: grow_critical
+
+  - id: grow_temperature_alert_low
+    alias: "Grow - Temperature Alert (Low)"
+    description: "Alerts when tent temperature drops below 17°C."
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.grow_tent_temperature
+        below: 17
+        for:
+          minutes: 2
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Grow OS — LOW TEMP"
+          message: >-
+            Tent temperature is {{ states('sensor.grow_tent_temperature') }}°C!
+            Threshold: 17°C. Check heater immediately.
+          data:
+            tag: grow_temp_low
+            group: grow_alerts
+            importance: high
+            channel: grow_critical

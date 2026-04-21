@@ -1,0 +1,690 @@
+# =============================================================================
+# Grow OS Control Center -- Lovelace Dashboard
+# =============================================================================
+# Six views: Overview, Dosing, Environment, Camera, Schedule, Alerts
+# =============================================================================
+
+title: "Grow OS Control Center"
+views:
+  # =========================================================================
+  # VIEW 1: Overview
+  # =========================================================================
+  - title: Overview
+    path: overview
+    icon: mdi:leaf
+    badges: []
+    cards:
+      # --- Header: Grow Status ---
+      - type: markdown
+        content: >-
+          # Grow OS Control Center
+
+          **Week {{ states('input_number.grow_current_week') }}** --
+          {{ states('input_select.grow_stage') }}
+          | Plants: {{ states('input_number.grow_plant_count') }}
+          | Medium: {{ states('input_select.grow_medium') }}
+
+      # --- Sensor Entity Cards (2-column grid) ---
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          # pH Gauge
+          - type: gauge
+            entity: sensor.reservoir_ph
+            name: "Reservoir pH"
+            min: 4.0
+            max: 8.0
+            needle: true
+            severity:
+              green: 5.8
+              yellow: 5.5
+              red: 4.0
+            segments:
+              - from: 4.0
+                color: "#db4437"
+                label: "Too Low"
+              - from: 5.5
+                color: "#f4b400"
+                label: "Low"
+              - from: 5.8
+                color: "#0f9d58"
+                label: "Optimal"
+              - from: 6.3
+                color: "#f4b400"
+                label: "High"
+              - from: 7.0
+                color: "#db4437"
+                label: "Too High"
+
+          # EC Gauge
+          - type: gauge
+            entity: sensor.reservoir_ec
+            name: "Reservoir EC"
+            unit: "mS/cm"
+            min: 0.0
+            max: 3.5
+            needle: true
+            severity:
+              green: 0.8
+              yellow: 0.4
+              red: 0.0
+            segments:
+              - from: 0.0
+                color: "#db4437"
+                label: "Too Low"
+              - from: 0.4
+                color: "#f4b400"
+                label: "Low"
+              - from: 0.8
+                color: "#0f9d58"
+                label: "Optimal"
+              - from: 1.8
+                color: "#f4b400"
+                label: "High"
+              - from: 2.5
+                color: "#db4437"
+                label: "Too High"
+
+          # Temperature Gauge
+          - type: gauge
+            entity: sensor.reservoir_temperature
+            name: "Reservoir Temp"
+            unit: "C"
+            min: 10
+            max: 35
+            needle: true
+            segments:
+              - from: 10
+                color: "#4285f4"
+                label: "Cold"
+              - from: 18
+                color: "#0f9d58"
+                label: "Optimal"
+              - from: 24
+                color: "#f4b400"
+                label: "Warm"
+              - from: 28
+                color: "#db4437"
+                label: "Hot"
+
+          # Reservoir Level Gauge
+          - type: gauge
+            entity: sensor.reservoir_level
+            name: "Reservoir Level"
+            unit: "L"
+            min: 0
+            max: 120
+            needle: true
+            segments:
+              - from: 0
+                color: "#db4437"
+                label: "Critical"
+              - from: 10
+                color: "#f4b400"
+                label: "Low"
+              - from: 25
+                color: "#0f9d58"
+                label: "OK"
+
+      # --- Reservoir Status Card ---
+      - type: entities
+        title: "Reservoir Status"
+        show_header_toggle: false
+        entities:
+          - entity: sensor.reservoir_ph
+            name: "pH"
+            icon: mdi:ph
+          - entity: sensor.reservoir_ec
+            name: "EC"
+            icon: mdi:flash-outline
+          - entity: sensor.reservoir_temperature
+            name: "Temperature"
+            icon: mdi:thermometer-water
+          - entity: sensor.reservoir_level
+            name: "Water Level"
+            icon: mdi:cup-water
+          - type: divider
+          - entity: input_boolean.grow_dosing_enabled
+            name: "Dosing Enabled"
+          - entity: input_boolean.grow_lockout_active
+            name: "Lockout Active"
+
+      # --- Grow Info Card ---
+      - type: entities
+        title: "Grow Info"
+        show_header_toggle: false
+        entities:
+          - entity: input_number.grow_current_week
+            name: "Current Week"
+          - entity: input_number.grow_plant_count
+            name: "Plant Count"
+          - entity: input_select.grow_stage
+            name: "Growth Stage"
+          - entity: input_select.grow_medium
+            name: "Growing Medium"
+          - entity: input_select.grow_water_source
+            name: "Water Source"
+          - entity: input_number.grow_reservoir_size
+            name: "Reservoir Size (L)"
+
+      # --- Quick Actions ---
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: button
+            name: "Run Dose"
+            icon: mdi:flask-round-bottom
+            tap_action:
+              action: call-service
+              service: script.dose_sequence
+            icon_height: 40px
+
+          - type: button
+            name: "pH Adjust"
+            icon: mdi:ph
+            tap_action:
+              action: call-service
+              service: script.ph_adjust
+            icon_height: 40px
+
+          - type: button
+            name: "EMERGENCY STOP"
+            icon: mdi:alert-octagon
+            tap_action:
+              action: call-service
+              service: script.emergency_stop
+              confirmation:
+                text: "Are you sure? This will shut down ALL pumps and engage lockout."
+            icon_height: 40px
+            styles:
+              card:
+                - background-color: "#db4437"
+                - color: white
+
+  # =========================================================================
+  # VIEW 2: Dosing
+  # =========================================================================
+  - title: Dosing
+    path: dosing
+    icon: mdi:flask-round-bottom
+    badges: []
+    cards:
+      # --- Target Settings ---
+      - type: entities
+        title: "Dosing Targets"
+        show_header_toggle: false
+        entities:
+          - entity: input_number.grow_target_ec_min
+            name: "Target EC Min (mS/cm)"
+          - entity: input_number.grow_target_ec_max
+            name: "Target EC Max (mS/cm)"
+          - entity: input_number.grow_target_ph_min
+            name: "Target pH Min"
+          - entity: input_number.grow_target_ph_max
+            name: "Target pH Max"
+          - type: divider
+          - entity: input_select.grow_medium
+            name: "Growing Medium"
+          - entity: input_select.grow_water_source
+            name: "Water Source"
+          - entity: input_number.grow_dose_interval_hours
+            name: "Dose Check Interval (hours)"
+
+      # --- Dosing Controls ---
+      - type: entities
+        title: "Dosing Controls"
+        show_header_toggle: false
+        entities:
+          - entity: input_boolean.grow_dosing_enabled
+            name: "Dosing Enabled"
+          - entity: input_boolean.grow_lockout_active
+            name: "System Lockout"
+          - entity: timer.grow_next_dose_check
+            name: "Next Dose Check"
+          - type: divider
+          - entity: input_boolean.grow_reservoir_changed
+            name: "Reservoir Changed (toggle to confirm)"
+
+      # --- Per-Nutrient Dose Rates (ml per gallon) ---
+      - type: entities
+        title: "Dose Rates (ml/gallon for current week)"
+        show_header_toggle: false
+        entities:
+          - entity: input_number.grow_dose_calimagic
+            name: "CaliMagic"
+            icon: mdi:flask
+          - entity: input_number.grow_dose_flora_micro
+            name: "Flora Micro"
+            icon: mdi:flask
+          - entity: input_number.grow_dose_flora_gro
+            name: "Flora Gro"
+            icon: mdi:flask
+          - entity: input_number.grow_dose_flora_bloom
+            name: "Flora Bloom"
+            icon: mdi:flask
+          - entity: input_number.grow_dose_kool_bloom
+            name: "Kool Bloom"
+            icon: mdi:flask
+
+      # --- Manual Dose Button ---
+      - type: button
+        name: "Run Manual Dose Sequence"
+        icon: mdi:play-circle
+        tap_action:
+          action: call-service
+          service: script.dose_sequence
+          confirmation:
+            text: "Run the full dosing sequence now?"
+        icon_height: 50px
+
+      # --- Pump Status ---
+      - type: glance
+        title: "Pump Status"
+        show_state: true
+        entities:
+          - entity: switch.pump_flora_micro
+            name: "Micro"
+          - entity: switch.pump_flora_gro
+            name: "Gro"
+          - entity: switch.pump_flora_bloom
+            name: "Bloom"
+          - entity: switch.pump_calimagic
+            name: "CaliMag"
+          - entity: switch.pump_kool_bloom
+            name: "KBloom"
+          - entity: switch.pump_ph_down
+            name: "pH-"
+          - entity: switch.pump_ph_up
+            name: "pH+"
+
+      # --- Dose History ---
+      - type: logbook
+        title: "Dose History"
+        entities:
+          - script.dose_sequence
+          - script.ph_adjust
+        hours_to_show: 72
+
+  # =========================================================================
+  # VIEW 3: Environment
+  # =========================================================================
+  - title: Environment
+    path: environment
+    icon: mdi:thermometer
+    badges: []
+    cards:
+      # --- Temp / Humidity Gauges ---
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: gauge
+            entity: sensor.grow_tent_temperature
+            name: "Tent Temperature"
+            unit: "F"
+            min: 60
+            max: 100
+            needle: true
+            segments:
+              - from: 60
+                color: "#4285f4"
+                label: "Cold"
+              - from: 70
+                color: "#0f9d58"
+                label: "Optimal"
+              - from: 85
+                color: "#f4b400"
+                label: "Warm"
+              - from: 90
+                color: "#db4437"
+                label: "Hot"
+
+          - type: gauge
+            entity: sensor.grow_tent_humidity
+            name: "Tent Humidity"
+            unit: "%"
+            min: 20
+            max: 90
+            needle: true
+            segments:
+              - from: 20
+                color: "#db4437"
+                label: "Dry"
+              - from: 40
+                color: "#0f9d58"
+                label: "Optimal"
+              - from: 65
+                color: "#f4b400"
+                label: "Humid"
+              - from: 75
+                color: "#db4437"
+                label: "Too Humid"
+
+      # --- VPD and CO2 ---
+      - type: entities
+        title: "Atmosphere"
+        show_header_toggle: false
+        entities:
+          - entity: sensor.grow_tent_vpd
+            name: "VPD (kPa)"
+            icon: mdi:water-thermometer
+          - entity: sensor.grow_tent_co2
+            name: "CO2 (ppm)"
+            icon: mdi:molecule-co2
+          - entity: sensor.grow_tent_temperature
+            name: "Temperature"
+          - entity: sensor.grow_tent_humidity
+            name: "Humidity"
+
+      # --- Fan Speed Control ---
+      - type: entities
+        title: "Ventilation Controls"
+        show_header_toggle: false
+        entities:
+          - entity: fan.grow_tent_exhaust
+            name: "Exhaust Fan"
+          - entity: input_number.grow_fan_speed
+            name: "Fan Speed (%)"
+          - entity: input_boolean.grow_fan_auto
+            name: "Auto Fan Control"
+
+      # --- Light Schedule ---
+      - type: entities
+        title: "Lighting"
+        show_header_toggle: false
+        entities:
+          - entity: light.grow_light
+            name: "Grow Light"
+          - entity: input_boolean.grow_light_schedule_enabled
+            name: "Schedule Enabled"
+          - entity: input_datetime.grow_light_on_time
+            name: "Lights ON Time"
+          - entity: input_datetime.grow_light_off_time
+            name: "Lights OFF Time"
+          - entity: input_number.grow_light_intensity
+            name: "Light Intensity (%)"
+
+      # --- Environment History Graph ---
+      - type: history-graph
+        title: "Environment History (24h)"
+        hours_to_show: 24
+        entities:
+          - entity: sensor.grow_tent_temperature
+            name: "Temp"
+          - entity: sensor.grow_tent_humidity
+            name: "Humidity"
+          - entity: sensor.grow_tent_vpd
+            name: "VPD"
+
+      - type: history-graph
+        title: "Reservoir History (24h)"
+        hours_to_show: 24
+        entities:
+          - entity: sensor.reservoir_ph
+            name: "pH"
+          - entity: sensor.reservoir_ec
+            name: "EC"
+          - entity: sensor.reservoir_temperature
+            name: "Res Temp"
+
+  # =========================================================================
+  # VIEW 4: Camera
+  # =========================================================================
+  - title: Camera
+    path: camera
+    icon: mdi:camera
+    badges: []
+    cards:
+      # --- Live Camera Feed ---
+      - type: picture-entity
+        title: "Grow Tent -- Live"
+        entity: camera.grow_camera
+        camera_view: live
+        show_state: false
+        show_name: true
+
+      # --- Camera Controls ---
+      - type: entities
+        title: "Camera Settings"
+        show_header_toggle: false
+        entities:
+          - entity: switch.grow_camera_ir
+            name: "IR / Night Mode"
+            icon: mdi:brightness-4
+          - entity: switch.grow_camera_timelapse
+            name: "Timelapse Recording"
+            icon: mdi:timer-outline
+
+      # --- Snapshot Gallery ---
+      - type: picture-glance
+        title: "Latest Snapshot"
+        entity: camera.grow_camera
+        camera_view: auto
+        entities:
+          - entity: sensor.grow_tent_temperature
+          - entity: sensor.grow_tent_humidity
+
+      # --- Timelapse Link ---
+      - type: markdown
+        content: >-
+          ### Timelapse
+
+          [View latest timelapse](/local/grow/timelapse/latest.mp4)
+
+          Snapshots are taken every 30 minutes and compiled into a daily
+          timelapse video. Files are stored in `/config/www/grow/timelapse/`.
+
+      # --- Manual Snapshot Button ---
+      - type: button
+        name: "Take Snapshot"
+        icon: mdi:camera-plus
+        tap_action:
+          action: call-service
+          service: camera.snapshot
+          service_data:
+            entity_id: camera.grow_camera
+            filename: "/config/www/grow/snapshots/manual_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
+        icon_height: 40px
+
+  # =========================================================================
+  # VIEW 5: Schedule
+  # =========================================================================
+  - title: Schedule
+    path: schedule
+    icon: mdi:calendar-clock
+    badges: []
+    cards:
+      # --- Current Grow Week ---
+      - type: markdown
+        content: >-
+          # Week {{ states('input_number.grow_current_week') }}
+          -- {{ states('input_select.grow_stage') }}
+
+          **Start Date:** {{ states('input_datetime.grow_start_date') }}
+
+          **Days Since Start:**
+          {{ ((as_timestamp(now()) - as_timestamp(states('input_datetime.grow_start_date')))
+              / 86400) | int }}
+
+          {% set week = states('input_number.grow_current_week') | int %}
+          {% if week <= 2 %}
+          Stage: Seedling/Clone -- Low EC, high humidity, 18/6 light.
+          {% elif week <= 4 %}
+          Stage: Early Veg -- Ramp EC, introduce full nutrient line.
+          {% elif week <= 8 %}
+          Stage: Late Veg -- Full veg nutrients, training/topping.
+          {% elif week <= 10 %}
+          Stage: Transition -- Flip to 12/12, begin bloom nutrients.
+          {% elif week <= 16 %}
+          Stage: Flower -- Peak bloom nutrients, watch trichomes.
+          {% else %}
+          Stage: Flush/Harvest -- Reduce EC, plain water flush.
+          {% endif %}
+
+      # --- Week Selector ---
+      - type: entities
+        title: "Grow Schedule"
+        show_header_toggle: false
+        entities:
+          - entity: input_datetime.grow_start_date
+            name: "Grow Start Date"
+          - entity: input_number.grow_current_week
+            name: "Current Week"
+          - entity: input_select.grow_stage
+            name: "Growth Stage"
+          - entity: input_number.grow_plant_count
+            name: "Plant Count"
+
+      # --- Stage Reference Table ---
+      - type: markdown
+        content: >-
+          ### Feed Schedule Reference
+
+          | Week | Stage | EC Target | pH Target | Notes |
+          |------|-------|-----------|-----------|-------|
+          | 1-2 | Seedling | 0.4-0.6 | 5.8-6.0 | 1/4 strength |
+          | 3-4 | Early Veg | 0.8-1.0 | 5.8-6.2 | 1/2 strength |
+          | 5-8 | Late Veg | 1.0-1.4 | 5.8-6.2 | Full veg |
+          | 9-10 | Transition | 1.2-1.6 | 5.8-6.2 | Flip to bloom |
+          | 11-16 | Flower | 1.4-1.8 | 5.8-6.2 | Peak bloom |
+          | 17+ | Flush | 0.0-0.2 | 6.0-6.5 | Plain water |
+
+      # --- Reservoir Change Schedule ---
+      - type: entities
+        title: "Maintenance Schedule"
+        show_header_toggle: false
+        entities:
+          - entity: input_boolean.grow_reservoir_changed
+            name: "Reservoir Changed (confirm)"
+          - entity: timer.grow_next_dose_check
+            name: "Next Dose Check"
+
+      - type: button
+        name: "Start Reservoir Change"
+        icon: mdi:water-sync
+        tap_action:
+          action: call-service
+          service: script.reservoir_change
+          confirmation:
+            text: "Start the reservoir change process? Dosing will be paused."
+        icon_height: 40px
+
+  # =========================================================================
+  # VIEW 6: Alerts
+  # =========================================================================
+  - title: Alerts
+    path: alerts
+    icon: mdi:bell-alert
+    badges: []
+    cards:
+      # --- Persistent Notifications ---
+      - type: markdown
+        title: "Active Alerts"
+        content: >-
+          {% set lockout = states('input_boolean.grow_lockout_active') %}
+          {% set dosing = states('input_boolean.grow_dosing_enabled') %}
+          {% set ph = states('sensor.reservoir_ph') | float(0) %}
+          {% set ec = states('sensor.reservoir_ec') | float(0) %}
+          {% set level = states('sensor.reservoir_level') | float(0) %}
+          {% set temp = states('sensor.reservoir_temperature') | float(0) %}
+
+          {% if lockout == 'on' %}
+          **LOCKOUT ACTIVE** -- All dosing is disabled. Investigate and
+          clear lockout to resume.
+          {% endif %}
+
+          {% if dosing == 'off' and lockout == 'off' %}
+          **Dosing Disabled** -- Dosing is manually turned off.
+          {% endif %}
+
+          {% if ph < 5.0 or ph > 7.5 %}
+          **pH ALARM** -- pH is {{ ph }} (critical range).
+          {% elif ph < 5.5 or ph > 6.8 %}
+          **pH Warning** -- pH is {{ ph }} (outside optimal range).
+          {% endif %}
+
+          {% if ec > 2.5 %}
+          **EC ALARM** -- EC is {{ ec }} mS/cm (dangerously high).
+          {% elif ec > 2.0 %}
+          **EC Warning** -- EC is {{ ec }} mS/cm (above target).
+          {% endif %}
+
+          {% if level < 10 %}
+          **LEVEL ALARM** -- Reservoir at {{ level }}L (critically low).
+          {% elif level < 20 %}
+          **Level Warning** -- Reservoir at {{ level }}L (low).
+          {% endif %}
+
+          {% if temp > 28 %}
+          **TEMP ALARM** -- Reservoir at {{ temp }}C (too warm, risk of
+          root rot).
+          {% elif temp < 15 %}
+          **TEMP ALARM** -- Reservoir at {{ temp }}C (too cold).
+          {% endif %}
+
+          {% if lockout == 'off' and dosing == 'on'
+             and ph >= 5.5 and ph <= 6.8
+             and ec <= 2.0 and level >= 20
+             and temp >= 15 and temp <= 28 %}
+          All systems nominal. No active alerts.
+          {% endif %}
+
+      # --- Alert System Status ---
+      - type: entities
+        title: "System Status"
+        show_header_toggle: false
+        entities:
+          - entity: input_boolean.grow_lockout_active
+            name: "System Lockout"
+          - entity: input_boolean.grow_dosing_enabled
+            name: "Dosing Enabled"
+          - entity: timer.grow_next_dose_check
+            name: "Next Dose Timer"
+          - type: divider
+          - entity: binary_sensor.grow_dosing_controller_status
+            name: "ESP32 Controller"
+          - entity: sensor.grow_dosing_controller_wifi_signal
+            name: "Controller WiFi Signal"
+
+      # --- Calibration Status ---
+      - type: entities
+        title: "Sensor Calibration"
+        show_header_toggle: false
+        entities:
+          - entity: input_datetime.grow_ph_last_calibration
+            name: "pH Probe Last Calibrated"
+          - entity: input_datetime.grow_ec_last_calibration
+            name: "EC Probe Last Calibrated"
+          - entity: input_number.grow_ph_calibration_offset
+            name: "pH Calibration Offset"
+          - entity: input_number.grow_ec_calibration_factor
+            name: "EC Calibration Factor"
+
+      # --- Emergency Stop ---
+      - type: button
+        name: "EMERGENCY STOP"
+        icon: mdi:alert-octagon
+        tap_action:
+          action: call-service
+          service: script.emergency_stop
+          confirmation:
+            text: "EMERGENCY STOP: This will kill all pumps and engage lockout. Continue?"
+        icon_height: 60px
+        styles:
+          card:
+            - background-color: "#db4437"
+            - color: white
+            - font-weight: bold
+
+      # --- Alert History ---
+      - type: logbook
+        title: "Alert History"
+        hours_to_show: 168
+        entities:
+          - script.emergency_stop
+          - script.dose_sequence
+          - script.ph_adjust
+          - script.reservoir_change
+          - input_boolean.grow_lockout_active

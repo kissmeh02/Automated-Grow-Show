@@ -3,17 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>6Phene Grow OS — Professional Cannabis Cultivation System</title>
-<meta name="description" content="Interactive grow configurator: 60+ strains, 1–100 plant scaling, VPD, nutrients, automation, DIY, Canadian BOM. Educational reference.">
-<meta property="og:title" content="6Phene Grow OS — Professional Cannabis Cultivation System">
-<meta property="og:description" content="Interactive grow configurator with 60+ strains, dynamic scaling (1-100 plants), VPD charts, nutrient schedules, automation schematics, and complete Canadian BOM. Built for professional cultivators.">
+<title>Charlie Brown's Grow OS — Professional Cannabis Cultivation System</title>
+<meta name="description" content="Interactive grow configurator: 60+ strains, 1–100 plant scaling, VPD, nutrients, auto-dosing, camera monitoring, automation, DIY, Canadian BOM. Educational reference.">
+<meta property="og:title" content="Charlie Brown's Grow OS — Professional Cannabis Cultivation System">
+<meta property="og:description" content="Interactive grow configurator with 60+ strains, dynamic scaling (1-100 plants), VPD charts, nutrient schedules, auto-dosing, camera monitoring, automation schematics, and complete Canadian BOM.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kissmeh02.github.io/Automated-Grow-Show/">
-<meta property="og:site_name" content="6Phene Grow OS">
+<meta property="og:site_name" content="Charlie Brown's Grow OS">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="6Phene Grow OS — Professional Cannabis Cultivation System">
-<meta name="twitter:description" content="Interactive grow configurator with 60+ strains, VPD charts, nutrient schedules, automation schematics, and Canadian BOM.">
-<!-- NOTION_DOC_URL: set href to your public Notion page; used as alternate doc link for bookmarks -->
+<meta name="twitter:title" content="Charlie Brown's Grow OS — Professional Cannabis Cultivation System">
+<meta name="twitter:description" content="Interactive grow configurator with 60+ strains, VPD charts, nutrient schedules, auto-dosing, camera monitoring, and Canadian BOM.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00ff87">
 <link rel="alternate" type="text/html" href="https://www.notion.so/" title="Notion documentation (replace with your page)">
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css">
@@ -23,7 +24,7 @@
 <header>
   <div>
     <div class="logo">GROW OS</div>
-    <div class="logo-sub">6Phene Inc // Professional Cultivation System v2.0</div>
+    <div class="logo-sub">Charlie Brown's Project // Professional Cultivation System v3.0</div>
   </div>
   <div class="header-center">
     <div>
@@ -31,15 +32,21 @@
       <div class="plant-count-label">PLANTS</div>
     </div>
   </div>
-  <nav>
+  <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation menu" onclick="toggleMobileMenu()">&#9776;</button>
+  <nav id="main-nav" role="navigation" aria-label="Main navigation">
     <a href="#" onclick="switchTab('configurator')">Config</a>
     <a href="#" onclick="switchTab('seeds')">Seeds</a>
     <a href="#" onclick="switchTab('space')">Space</a>
     <a href="#" onclick="switchTab('lifecycle')">Lifecycle</a>
     <a href="#" onclick="switchTab('environment')">Climate</a>
     <a href="#" onclick="switchTab('nutrients')">Nutrients</a>
-    <a href="#" onclick="switchTab('automation')">Automation</a>
+    <a href="#" onclick="switchTab('dosing')">Dosing</a>
+    <a href="#" onclick="switchTab('camera')">Camera</a>
+    <a href="#" onclick="switchTab('training')">Training</a>
+    <a href="#" onclick="switchTab('deficiency')">Diagnosis</a>
+    <a href="#" onclick="switchTab('automation')">Auto</a>
     <a href="#" onclick="switchTab('harvest')">Harvest</a>
+    <a href="#" onclick="switchTab('drycure')">Dry/Cure</a>
     <a href="#" onclick="switchTab('diy')">DIY</a>
     <a href="#" onclick="switchTab('bom')">BOM</a>
     <a href="#" onclick="switchTab('legal')">Legal</a>
@@ -60,29 +67,34 @@
   </div>
 </div>
 
-<div class="tabs-container">
+<div class="tabs-container" role="tablist" aria-label="Grow OS sections">
   <div class="tabs-nav">
-    <button class="tab-btn active" onclick="switchTab('configurator')">CONFIGURATOR</button>
-    <button class="tab-btn" onclick="switchTab('seeds')">SEED DATABASE</button>
-    <button class="tab-btn" onclick="switchTab('space')">SPACE LAYOUT</button>
-    <button class="tab-btn" onclick="switchTab('lifecycle')">LIFECYCLE</button>
-    <button class="tab-btn" onclick="switchTab('environment')">ENVIRONMENT</button>
-    <button class="tab-btn" onclick="switchTab('nutrients')">NUTRIENTS</button>
-    <button class="tab-btn" onclick="switchTab('automation')">AUTOMATION</button>
-    <button class="tab-btn" onclick="switchTab('harvest')">HARVEST &amp; CURE</button>
-    <button class="tab-btn" onclick="switchTab('diy')">DIY BUILDS</button>
-    <button class="tab-btn" onclick="switchTab('bom')">BILL OF MATERIALS</button>
-    <button class="tab-btn" onclick="switchTab('legal')">LEGAL (CANADA)</button>
+    <button class="tab-btn active" onclick="switchTab('configurator')" role="tab" aria-selected="true">CONFIGURATOR</button>
+    <button class="tab-btn" onclick="switchTab('seeds')" role="tab">SEED DATABASE</button>
+    <button class="tab-btn" onclick="switchTab('space')" role="tab">SPACE LAYOUT</button>
+    <button class="tab-btn" onclick="switchTab('lifecycle')" role="tab">LIFECYCLE</button>
+    <button class="tab-btn" onclick="switchTab('environment')" role="tab">ENVIRONMENT</button>
+    <button class="tab-btn" onclick="switchTab('nutrients')" role="tab">NUTRIENTS</button>
+    <button class="tab-btn" onclick="switchTab('dosing')" role="tab">AUTO-DOSING</button>
+    <button class="tab-btn" onclick="switchTab('camera')" role="tab">CAMERA</button>
+    <button class="tab-btn" onclick="switchTab('training')" role="tab">TRAINING</button>
+    <button class="tab-btn" onclick="switchTab('deficiency')" role="tab">DIAGNOSIS</button>
+    <button class="tab-btn" onclick="switchTab('automation')" role="tab">AUTOMATION</button>
+    <button class="tab-btn" onclick="switchTab('harvest')" role="tab">HARVEST &amp; CURE</button>
+    <button class="tab-btn" onclick="switchTab('drycure')" role="tab">DRY / CURE</button>
+    <button class="tab-btn" onclick="switchTab('diy')" role="tab">DIY BUILDS</button>
+    <button class="tab-btn" onclick="switchTab('bom')" role="tab">BILL OF MATERIALS</button>
+    <button class="tab-btn" onclick="switchTab('legal')" role="tab">LEGAL (CANADA)</button>
   </div>
 
-  <div class="tab-content active" id="tab-configurator">
+  <div class="tab-content active" id="tab-configurator" role="tabpanel">
     <div class="sec-head"><span class="sec-num">00</span><span class="sec-title">GROW CONFIGURATOR</span></div>
     <p class="sec-desc">// Set your plant count and grow parameters — all sections update automatically</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:28px;">
       <div class="card">
         <div class="card-tag">Plant Count</div>
-        <label style="font-family:var(--mono);font-size:10px;color:var(--text-dim);display:block;margin-bottom:6px;">Drag to set number of plants (1-100)</label>
-        <input type="range" id="plant-slider" min="1" max="100" value="16" oninput="updateConfig()">
+        <label for="plant-slider" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);display:block;margin-bottom:6px;">Drag to set number of plants (1-100)</label>
+        <input type="range" id="plant-slider" min="1" max="100" value="16" oninput="updateConfig()" aria-label="Plant count slider">
         <div style="display:flex;justify-content:space-between;margin-top:4px;">
           <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);">1</span>
           <div style="text-align:center;"><div class="range-val" id="slider-val">16</div><div class="range-unit">PLANTS</div></div>
@@ -98,7 +110,7 @@
       </div>
       <div class="card">
         <div class="card-tag">Growing Medium</div>
-        <select id="cfg-medium" onchange="updateConfig()">
+        <select id="cfg-medium" onchange="updateConfig()" aria-label="Growing medium">
           <option value="coco">Coco Coir + Perlite (70/30)</option>
           <option value="soil">Living Soil / Supersoil</option>
           <option value="dwc">Deep Water Culture (DWC)</option>
@@ -110,7 +122,7 @@
       </div>
       <div class="card">
         <div class="card-tag">Grow Style</div>
-        <select id="cfg-style" onchange="updateConfig()">
+        <select id="cfg-style" onchange="updateConfig()" aria-label="Grow style">
           <option value="perpetual">Perpetual Harvest (2-tent, continuous)</option>
           <option value="batch">Batch Harvest (all at once)</option>
           <option value="auto">Autoflower Rotation</option>
@@ -121,7 +133,7 @@
       </div>
       <div class="card">
         <div class="card-tag">Pot Size</div>
-        <select id="cfg-potsize" onchange="updateConfig()">
+        <select id="cfg-potsize" onchange="updateConfig()" aria-label="Pot size">
           <option value="1">1 Gallon — Micro / SOG</option>
           <option value="3">3 Gallon — Medium plants</option>
           <option value="5" selected>5 Gallon — Standard (recommended)</option>
@@ -133,7 +145,7 @@
       </div>
       <div class="card">
         <div class="card-tag">Light Type</div>
-        <select id="cfg-light" onchange="updateConfig()">
+        <select id="cfg-light" onchange="updateConfig()" aria-label="Light type">
           <option value="led">LED Full-Spectrum (Quantum Board)</option>
           <option value="hps">HPS / MH (High Pressure Sodium)</option>
           <option value="cmh">CMH / LEC (Ceramic Metal Halide)</option>
@@ -142,8 +154,24 @@
         <div id="light-desc" style="margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.6;"></div>
       </div>
       <div class="card">
+        <div class="card-tag">Tent Size</div>
+        <select id="cfg-tentsize" onchange="updateConfig()" aria-label="Tent size">
+          <option value="auto" selected>Auto (calculate from plants)</option>
+          <option value="2x2">2x2 ft (4 sqft)</option>
+          <option value="2x4">2x4 ft (8 sqft)</option>
+          <option value="3x3">3x3 ft (9 sqft)</option>
+          <option value="4x4">4x4 ft (16 sqft)</option>
+          <option value="4x8">4x8 ft (32 sqft)</option>
+          <option value="5x5">5x5 ft (25 sqft)</option>
+          <option value="5x10">5x10 ft (50 sqft)</option>
+          <option value="10x10">10x10 ft (100 sqft)</option>
+          <option value="10x20">10x20 ft (200 sqft)</option>
+        </select>
+        <div id="tentsize-desc" style="margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.6;"></div>
+      </div>
+      <div class="card">
         <div class="card-tag">Experience Level</div>
-        <select id="cfg-level" onchange="updateConfig()">
+        <select id="cfg-level" onchange="updateConfig()" aria-label="Experience level">
           <option value="beginner">Beginner — First grow</option>
           <option value="intermediate" selected>Intermediate — 1-3 grows</option>
           <option value="advanced">Advanced — Experienced grower</option>
@@ -156,15 +184,15 @@
     <div id="calc-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-seeds">
+  <div class="tab-content" id="tab-seeds" role="tabpanel">
     <div class="sec-head"><span class="sec-num">01</span><span class="sec-title">SEED DATABASE</span></div>
-    <p class="sec-desc">// 60+ professionally curated strains — click to select for your grow</p>
+    <p class="sec-desc">// 60+ curated strains — click to select, see compatibility scores below</p>
     <div class="selected-seeds-panel" id="selected-seeds-panel" style="display:none;">
       <h4>Selected Strains (<span id="selected-count">0</span>)</h4>
       <div class="selected-list" id="selected-list"></div>
     </div>
-    <input type="text" class="seed-search" id="seed-search" placeholder="Search strains, effects, flavors..." oninput="filterSeeds()">
-    <div class="seed-filters">
+    <input type="text" class="seed-search" id="seed-search" placeholder="Search strains, effects, flavors..." oninput="filterSeeds()" aria-label="Search strains">
+    <div class="seed-filters" role="group" aria-label="Strain type filters">
       <button class="filter-btn active" onclick="filterByType('all',this)">All Strains</button>
       <button class="filter-btn" onclick="filterByType('indica',this)">Indica</button>
       <button class="filter-btn" onclick="filterByType('sativa',this)">Sativa</button>
@@ -176,70 +204,111 @@
       <button class="filter-btn" onclick="filterByType('medical',this)">Medical / CBD</button>
     </div>
     <div class="seed-grid" id="seed-grid"></div>
+    <div id="strain-mixer-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-space">
+  <div class="tab-content" id="tab-space" role="tabpanel">
     <div class="sec-head"><span class="sec-num">02</span><span class="sec-title">SPACE LAYOUT</span></div>
     <p class="sec-desc">// Dynamic tent and room configuration based on your plant count</p>
     <div id="space-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-lifecycle">
+  <div class="tab-content" id="tab-lifecycle" role="tabpanel">
     <div class="sec-head"><span class="sec-num">03</span><span class="sec-title">GROW LIFECYCLE</span></div>
     <p class="sec-desc">// Complete week-by-week schedule from seed to harvest</p>
     <div id="lifecycle-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-environment">
+  <div class="tab-content" id="tab-environment" role="tabpanel">
     <div class="sec-head"><span class="sec-num">04</span><span class="sec-title">ENVIRONMENT &amp; VPD</span></div>
     <p class="sec-desc">// Target parameters per stage + Vapour Pressure Deficit chart</p>
     <div id="environment-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-nutrients">
+  <div class="tab-content" id="tab-nutrients" role="tabpanel">
     <div class="sec-head"><span class="sec-num">05</span><span class="sec-title">NUTRIENT PROGRAM</span></div>
     <p class="sec-desc">// Feed schedule, deficiency guide, reservoir management</p>
     <div id="nutrients-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-automation">
-    <div class="sec-head"><span class="sec-num">06</span><span class="sec-title">AUTOMATION STACK</span></div>
+  <div class="tab-content" id="tab-dosing" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">06</span><span class="sec-title">AUTO-DOSING SYSTEM</span></div>
+    <p class="sec-desc">// Reads sensor values, calculates doses, fires pumps automatically</p>
+    <div id="dosing-output"></div>
+  </div>
+
+  <div class="tab-content" id="tab-camera" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">07</span><span class="sec-title">CAMERA MONITORING</span></div>
+    <p class="sec-desc">// Visual plant health, growth tracking, trichome analysis, pest detection</p>
+    <div id="camera-output"></div>
+  </div>
+
+  <div class="tab-content" id="tab-training" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">08</span><span class="sec-title">PLANT TRAINING</span></div>
+    <p class="sec-desc">// Topping, LST, SCROG weaving, defoliation — week-by-week guide</p>
+    <div id="training-output"></div>
+  </div>
+
+  <div class="tab-content" id="tab-deficiency" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">09</span><span class="sec-title">DEFICIENCY DIAGNOSIS</span></div>
+    <p class="sec-desc">// Symptom checker, visual reference, camera-detectable issues</p>
+    <div id="deficiency-output"></div>
+  </div>
+
+  <div class="tab-content" id="tab-automation" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">10</span><span class="sec-title">AUTOMATION STACK</span></div>
     <p class="sec-desc">// Home Assistant integration, wiring schematics, controller config</p>
     <div id="automation-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-harvest">
-    <div class="sec-head"><span class="sec-num">07</span><span class="sec-title">HARVEST &amp; CURE</span></div>
+  <div class="tab-content" id="tab-harvest" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">11</span><span class="sec-title">HARVEST &amp; CURE</span></div>
     <p class="sec-desc">// Trichome guide, dry process, cure protocol, post-processing</p>
     <div id="harvest-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-diy">
-    <div class="sec-head"><span class="sec-num">08</span><span class="sec-title">DIY BUILDS</span></div>
+  <div class="tab-content" id="tab-drycure" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">12</span><span class="sec-title">DRY &amp; CURE CONTROLLER</span></div>
+    <p class="sec-desc">// Environment calculator, cure schedule, moisture tracking</p>
+    <div id="drycure-output"></div>
+  </div>
+
+  <div class="tab-content" id="tab-diy" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">13</span><span class="sec-title">DIY BUILDS</span></div>
     <p class="sec-desc">// Build everything yourself — LED panels, irrigation, extractors</p>
     <div id="diy-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-bom">
-    <div class="sec-head"><span class="sec-num">09</span><span class="sec-title">BILL OF MATERIALS</span></div>
+  <div class="tab-content" id="tab-bom" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">14</span><span class="sec-title">BILL OF MATERIALS</span></div>
     <p class="sec-desc">// Complete scaled parts list with Canadian pricing</p>
     <div id="bom-output"></div>
   </div>
 
-  <div class="tab-content" id="tab-legal">
-    <div class="sec-head"><span class="sec-num">10</span><span class="sec-title">LEGAL FRAMEWORK</span></div>
+  <div class="tab-content" id="tab-legal" role="tabpanel">
+    <div class="sec-head"><span class="sec-num">15</span><span class="sec-title">LEGAL FRAMEWORK</span></div>
     <p class="sec-desc">// Canadian federal + provincial limits, licensing overview</p>
     <div id="legal-output"></div>
   </div>
 </div>
 
 <footer>
-  6Phene Inc // Grow OS v2.0 // Professional Cannabis Cultivation Reference // Canada Only // Always verify current laws at canada.ca/cannabis
+  Charlie Brown's Project // Grow OS v3.0 // Professional Cannabis Cultivation Reference // Canada Only // Always verify current laws at canada.ca/cannabis
   <br>Built for educational purposes. Comply with all applicable federal, provincial, and municipal laws.
   <br><a href="https://www.notion.so/" id="notion-footer-link" target="_blank" rel="noopener noreferrer" title="Replace with your Notion documentation URL">Notion</a>
   · <a href="https://github.com/kissmeh02/Automated-Grow-Show" target="_blank" rel="noopener noreferrer">GitHub</a>
 </footer>
 
 <script type="module" src="src/app.js"></script>
+<script>
+  // Service Worker registration
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  // Mobile menu toggle
+  function toggleMobileMenu() {
+    document.getElementById('main-nav').classList.toggle('mobile-open');
+  }
+</script>
 </body>
 </html>

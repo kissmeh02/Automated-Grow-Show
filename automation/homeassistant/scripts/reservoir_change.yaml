@@ -1,0 +1,191 @@
+# =============================================================================
+# Grow OS -- Reservoir Change Script
+# =============================================================================
+# Guides the weekly reservoir change process:
+# 1. Disables dosing to prevent pumps firing during water change
+# 2. Notifies operator to change reservoir water
+# 3. Waits for manual confirmation toggle
+# 4. Re-enables dosing, resets volume, runs initial pH adjustment
+# =============================================================================
+
+reservoir_change:
+  alias: "Reservoir Change -- Weekly Water Swap"
+  description: >-
+    Manages the weekly reservoir drain-and-fill routine. Disables dosing,
+    prompts the operator, waits for confirmation, then re-initializes
+    the reservoir with a fresh pH adjustment pass.
+  icon: mdi:water-sync
+  mode: single
+  max_exceeded: silent
+
+  sequence:
+    # -----------------------------------------------------------------
+    # Step 1: Disable dosing to prevent pump activity during change
+    # -----------------------------------------------------------------
+    - service: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.grow_dosing_enabled
+
+    # Cancel any pending dose timer
+    - service: timer.cancel
+      target:
+        entity_id: timer.grow_next_dose_check
+
+    # Stop any running dose scripts
+    - service: script.turn_off
+      target:
+        entity_id:
+          - script.dose_sequence
+          - script.ph_adjust
+
+    # -----------------------------------------------------------------
+    # Step 2: Reset the confirmation toggle to OFF (in case it was left on)
+    # -----------------------------------------------------------------
+    - service: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.grow_reservoir_changed
+
+    # -----------------------------------------------------------------
+    # Step 3: Capture pre-change sensor readings for the log
+    # -----------------------------------------------------------------
+    - variables:
+        pre_change_ph: "{{ states('sensor.reservoir_ph') | float(0) }}"
+        pre_change_ec: "{{ states('sensor.reservoir_ec') | float(0) }}"
+        pre_change_temp: "{{ states('sensor.reservoir_temperature') | float(0) }}"
+        pre_change_level: "{{ states('sensor.reservoir_level') | float(0) }}"
+        current_week: "{{ states('input_number.grow_current_week') | int(1) }}"
+        reservoir_size: "{{ states('input_number.grow_reservoir_size') | float(40) }}"
+
+    # -----------------------------------------------------------------
+    # Step 4: Notify operator -- time to change the water
+    # -----------------------------------------------------------------
+    - service: notify.notify
+      data:
+        title: "Grow OS -- Reservoir Change"
+        message: >-
+          Time to change reservoir water (Week {{ current_week }}).
+          Pre-change readings --
+          pH: {{ pre_change_ph }},
+          EC: {{ pre_change_ec }} mS/cm,
+          Level: {{ pre_change_level }}L.
+          Drain, clean, refill to {{ reservoir_size }}L, then toggle
+          "Reservoir Changed" in the dashboard to confirm.
+
+    - service: persistent_notification.create
+      data:
+        title: "Reservoir Change Required"
+        message: >-
+          Dosing is PAUSED. Drain and refill the reservoir, then toggle
+          input_boolean.grow_reservoir_changed ON to resume.
+        notification_id: grow_reservoir_change
+
+    - service: logbook.log
+      data:
+        name: "Grow OS Reservoir"
+        message: >-
+          Reservoir change initiated (Week {{ current_week }}).
+          Dosing paused. Awaiting operator confirmation.
+        entity_id: script.reservoir_change
+        domain: script
+
+    # -----------------------------------------------------------------
+    # Step 5: Wait for manual confirmation (max 24 hours timeout)
+    # Operator toggles input_boolean.grow_reservoir_changed to ON
+    # after physically changing the water.
+    # -----------------------------------------------------------------
+    - wait_for_trigger:
+        - platform: state
+          entity_id: input_boolean.grow_reservoir_changed
+          to: "on"
+      timeout:
+        hours: 24
+      continue_on_timeout: true
+
+    # Check if we timed out
+    - if:
+        - condition: state
+          entity_id: input_boolean.grow_reservoir_changed
+          state: "off"
+      then:
+        - service: notify.notify
+          data:
+            title: "Grow OS -- Reservoir Change TIMEOUT"
+            message: >-
+              24 hours have passed since the reservoir change was requested.
+              Dosing remains disabled. Please change the water and confirm.
+        - stop: "Reservoir change not confirmed within 24 hours"
+
+    # -----------------------------------------------------------------
+    # Step 6: Confirmation received -- reinitialize
+    # -----------------------------------------------------------------
+    - service: persistent_notification.dismiss
+      data:
+        notification_id: grow_reservoir_change
+
+    # Reset the reservoir volume to full
+    - service: input_number.set_value
+      target:
+        entity_id: input_number.grow_reservoir_volume_current
+      data:
+        value: "{{ reservoir_size }}"
+
+    # -----------------------------------------------------------------
+    # Step 7: Re-enable dosing
+    # -----------------------------------------------------------------
+    - service: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.grow_dosing_enabled
+
+    # Reset the confirmation toggle
+    - service: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.grow_reservoir_changed
+
+    # -----------------------------------------------------------------
+    # Step 8: Wait for fresh water to settle, then run pH adjustment
+    # -----------------------------------------------------------------
+    - delay:
+        seconds: 120
+
+    - service: script.ph_adjust
+      data: {}
+
+    # Wait for pH script to finish
+    - wait_for_trigger:
+        - platform: state
+          entity_id: script.ph_adjust
+          to: "off"
+      timeout:
+        minutes: 15
+
+    # -----------------------------------------------------------------
+    # Step 9: Log completion and notify
+    # -----------------------------------------------------------------
+    - variables:
+        post_ph: "{{ states('sensor.reservoir_ph') | float(0) }}"
+        post_ec: "{{ states('sensor.reservoir_ec') | float(0) }}"
+
+    - service: logbook.log
+      data:
+        name: "Grow OS Reservoir"
+        message: >-
+          Reservoir change complete (Week {{ current_week }}).
+          Fresh water readings -- pH: {{ post_ph }}, EC: {{ post_ec }} mS/cm.
+          Dosing re-enabled. Initial pH adjustment done.
+        entity_id: script.reservoir_change
+        domain: script
+
+    - service: notify.notify
+      data:
+        title: "Grow OS -- Reservoir Change Complete"
+        message: >-
+          Reservoir changed and re-initialized.
+          pH: {{ post_ph }}, EC: {{ post_ec }} mS/cm.
+          Dosing is back online.
+
+    # Restart the dose check timer
+    - service: timer.start
+      target:
+        entity_id: timer.grow_next_dose_check
+      data:
+        duration: "{{ states('input_number.grow_dose_interval_hours') | int(4) * 3600 }}"

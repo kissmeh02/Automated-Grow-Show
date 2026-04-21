@@ -5,6 +5,7 @@
 
 import { SEEDS } from '../data/seeds.js';
 import { getState } from '../app.js';
+import { renderStrainMixer } from './strain-mixer.js';
 
 const TYPE_BADGES = {
   indica: 'badge-indica',
@@ -112,6 +113,8 @@ export function toggleSeed(name) {
   else { state.selectedSeeds.splice(index, 1); }
   updateSelectedPanel();
   renderSeeds();
+  const mixerEl = document.getElementById('strain-mixer-output');
+  if (mixerEl) mixerEl.innerHTML = renderStrainMixer();
 }
 
 /** Update the selected seeds panel in the DOM. */

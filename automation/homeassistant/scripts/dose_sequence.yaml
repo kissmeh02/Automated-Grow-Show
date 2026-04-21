@@ -1,0 +1,293 @@
+# =============================================================================
+# Grow OS -- Dosing Sequence Script
+# =============================================================================
+# The core dosing decision tree. Orchestrates the full reservoir adjustment
+# cycle: sensor read, alarm check, top-off, pH correction, nutrient dosing.
+#
+# Flow:
+#   1. Read all sensors
+#   2. Check alarms -- abort if any triggered
+#   3. Compensate EC for temperature
+#   4. Calculate top-off needed, actuate fill valve
+#   5. Wait for mixing
+#   6. Adjust pH FIRST (before nutrients)
+#   7. Wait 120s for pH stabilization
+#   8. Re-read pH, retry up to 3 attempts
+#   9. Fire nutrient pumps in mixing order with wait times
+#  10. Log the dose event to logbook
+#  11. Schedule next dose check
+#
+# Pump flow rate: 100 ml/min (1.667 ml/s)
+# Pump run time (seconds) = dose_ml / 1.667
+# =============================================================================
+
+dose_sequence:
+  alias: "Dose Sequence -- Full Reservoir Adjustment"
+  description: >-
+    Runs the complete dosing decision tree: sensor check, alarm gate,
+    top-off, pH adjustment, nutrient dosing in mixing order, and logging.
+  icon: mdi:flask-round-bottom
+  mode: single
+  max_exceeded: silent
+
+  sequence:
+    # -----------------------------------------------------------------
+    # Step 1: Verify dosing is enabled and no lockout is active
+    # -----------------------------------------------------------------
+    - condition: state
+      entity_id: input_boolean.grow_dosing_enabled
+      state: "on"
+
+    - condition: state
+      entity_id: input_boolean.grow_lockout_active
+      state: "off"
+
+    # -----------------------------------------------------------------
+    # Step 2: Check alarm conditions -- abort if any are triggered
+    # -----------------------------------------------------------------
+    # pH out of safe bounds (drift beyond +/- 1.5 from target range)
+    - condition: numeric_state
+      entity_id: sensor.reservoir_ph
+      above: 3.0
+      below: 9.0
+
+    # EC sanity check (sensor not reading impossibly high)
+    - condition: numeric_state
+      entity_id: sensor.reservoir_ec
+      below: 5.0
+
+    # Reservoir not empty (at least 5 liters)
+    - condition: numeric_state
+      entity_id: sensor.reservoir_level
+      above: 5.0
+
+    # Temperature within safe operating range
+    - condition: numeric_state
+      entity_id: sensor.reservoir_temperature
+      above: 10.0
+      below: 35.0
+
+    # -----------------------------------------------------------------
+    # Step 3: Store current sensor readings as variables
+    # -----------------------------------------------------------------
+    - variables:
+        current_ph: "{{ states('sensor.reservoir_ph') | float(0) }}"
+        current_ec: "{{ states('sensor.reservoir_ec') | float(0) }}"
+        current_temp: "{{ states('sensor.reservoir_temperature') | float(20) }}"
+        current_level: "{{ states('sensor.reservoir_level') | float(0) }}"
+        reservoir_size: "{{ states('input_number.grow_reservoir_size') | float(40) }}"
+        current_week: "{{ states('input_number.grow_current_week') | int(1) }}"
+        target_ec_min: "{{ states('input_number.grow_target_ec_min') | float(0.8) }}"
+        target_ec_max: "{{ states('input_number.grow_target_ec_max') | float(1.4) }}"
+
+    # -----------------------------------------------------------------
+    # Step 4: Temperature-compensated EC
+    # EC rises ~2% per degree C above 25C reference.
+    # Compensated EC = measured EC / (1 + 0.02 * (temp - 25))
+    # -----------------------------------------------------------------
+    - variables:
+        ec_compensated: >-
+          {{ (current_ec / (1 + 0.02 * (current_temp - 25))) | round(2) }}
+
+    # -----------------------------------------------------------------
+    # Step 5: Top-off if reservoir level is below target
+    # Fill valve runs until level sensor reaches reservoir_size.
+    # -----------------------------------------------------------------
+    - if:
+        - condition: template
+          value_template: "{{ current_level < (reservoir_size * 0.9) }}"
+      then:
+        - variables:
+            topoff_liters: "{{ (reservoir_size - current_level) | round(1) }}"
+        - service: switch.turn_on
+          target:
+            entity_id: switch.reservoir_fill_valve
+        # Wait for level sensor to reach target (max 10 minutes)
+        - wait_for_trigger:
+            - platform: numeric_state
+              entity_id: sensor.reservoir_level
+              above: "{{ reservoir_size * 0.95 }}"
+          timeout:
+            minutes: 10
+        - service: switch.turn_off
+          target:
+            entity_id: switch.reservoir_fill_valve
+        # Wait 60s for water to mix before measuring
+        - delay:
+            seconds: 60
+
+    # -----------------------------------------------------------------
+    # Step 6: Adjust pH FIRST (before nutrients)
+    # Calls the dedicated ph_adjust script.
+    # -----------------------------------------------------------------
+    - service: script.ph_adjust
+      data: {}
+
+    # Wait for the pH script to complete
+    - wait_for_trigger:
+        - platform: state
+          entity_id: script.ph_adjust
+          to: "off"
+      timeout:
+        minutes: 15
+
+    # -----------------------------------------------------------------
+    # Step 7: Re-read sensors after pH adjustment
+    # -----------------------------------------------------------------
+    - delay:
+        seconds: 10
+    - variables:
+        post_ph_ec: "{{ states('sensor.reservoir_ec') | float(0) }}"
+        post_ph_temp: "{{ states('sensor.reservoir_temperature') | float(20) }}"
+        ec_after_compensation: >-
+          {{ (post_ph_ec / (1 + 0.02 * (post_ph_temp - 25))) | round(2) }}
+
+    # -----------------------------------------------------------------
+    # Step 8: Calculate nutrient doses based on current week and deficit
+    # -----------------------------------------------------------------
+    # Dose amounts are stored in input_number helpers (ml per gallon)
+    # scaled to reservoir size. Only dose if EC is below target minimum.
+    # -----------------------------------------------------------------
+    - if:
+        - condition: template
+          value_template: "{{ ec_after_compensation < target_ec_min }}"
+      then:
+        - variables:
+            # Gallons in reservoir for per-gallon dose calculation
+            res_gallons: "{{ (reservoir_size / 3.785) | round(2) }}"
+            # Dose amounts in ml (input_number stores ml-per-gallon for current week)
+            dose_calimagic_ml: >-
+              {{ (states('input_number.grow_dose_calimagic') | float(0)) * res_gallons }}
+            dose_micro_ml: >-
+              {{ (states('input_number.grow_dose_flora_micro') | float(0)) * res_gallons }}
+            dose_gro_ml: >-
+              {{ (states('input_number.grow_dose_flora_gro') | float(0)) * res_gallons }}
+            dose_bloom_ml: >-
+              {{ (states('input_number.grow_dose_flora_bloom') | float(0)) * res_gallons }}
+            dose_koolbloom_ml: >-
+              {{ (states('input_number.grow_dose_kool_bloom') | float(0)) * res_gallons }}
+
+        # ---------------------------------------------------------------
+        # Step 9: Fire nutrient pumps in MIXING ORDER
+        # Pump flow rate = 100 ml/min = 1.667 ml/s
+        # Run time (seconds) = dose_ml / 1.667
+        # ---------------------------------------------------------------
+
+        # 9a. CaliMagic
+        - if:
+            - condition: template
+              value_template: "{{ dose_calimagic_ml > 0 }}"
+          then:
+            - service: switch.turn_on
+              target:
+                entity_id: switch.pump_calimagic
+            - delay:
+                seconds: "{{ (dose_calimagic_ml / 1.667) | round(0) | int }}"
+            - service: switch.turn_off
+              target:
+                entity_id: switch.pump_calimagic
+            # Wait 30s for CaliMagic to mix
+            - delay:
+                seconds: 30
+
+        # 9b. Flora Micro
+        - if:
+            - condition: template
+              value_template: "{{ dose_micro_ml > 0 }}"
+          then:
+            - service: switch.turn_on
+              target:
+                entity_id: switch.pump_flora_micro
+            - delay:
+                seconds: "{{ (dose_micro_ml / 1.667) | round(0) | int }}"
+            - service: switch.turn_off
+              target:
+                entity_id: switch.pump_flora_micro
+            # Wait 60s for Flora Micro to mix
+            - delay:
+                seconds: 60
+
+        # 9c. Flora Gro
+        - if:
+            - condition: template
+              value_template: "{{ dose_gro_ml > 0 }}"
+          then:
+            - service: switch.turn_on
+              target:
+                entity_id: switch.pump_flora_gro
+            - delay:
+                seconds: "{{ (dose_gro_ml / 1.667) | round(0) | int }}"
+            - service: switch.turn_off
+              target:
+                entity_id: switch.pump_flora_gro
+            # Wait 60s for Flora Gro to mix
+            - delay:
+                seconds: 60
+
+        # 9d. Flora Bloom
+        - if:
+            - condition: template
+              value_template: "{{ dose_bloom_ml > 0 }}"
+          then:
+            - service: switch.turn_on
+              target:
+                entity_id: switch.pump_flora_bloom
+            - delay:
+                seconds: "{{ (dose_bloom_ml / 1.667) | round(0) | int }}"
+            - service: switch.turn_off
+              target:
+                entity_id: switch.pump_flora_bloom
+            # Wait 60s for Flora Bloom to mix
+            - delay:
+                seconds: 60
+
+        # 9e. Kool Bloom
+        - if:
+            - condition: template
+              value_template: "{{ dose_koolbloom_ml > 0 }}"
+          then:
+            - service: switch.turn_on
+              target:
+                entity_id: switch.pump_kool_bloom
+            - delay:
+                seconds: "{{ (dose_koolbloom_ml / 1.667) | round(0) | int }}"
+            - service: switch.turn_off
+              target:
+                entity_id: switch.pump_kool_bloom
+            # Wait 30s for Kool Bloom to mix
+            - delay:
+                seconds: 30
+
+    # -----------------------------------------------------------------
+    # Step 10: Log the dose event
+    # -----------------------------------------------------------------
+    - service: logbook.log
+      data:
+        name: "Grow OS Dosing"
+        message: >-
+          Dose sequence completed.
+          Week {{ current_week }},
+          pH {{ states('sensor.reservoir_ph') }},
+          EC {{ states('sensor.reservoir_ec') }} (compensated: {{ ec_after_compensation }}),
+          Temp {{ states('sensor.reservoir_temperature') }}C,
+          Level {{ states('sensor.reservoir_level') }}L.
+        entity_id: script.dose_sequence
+        domain: script
+
+    - service: notify.notify
+      data:
+        title: "Grow OS -- Dose Complete"
+        message: >-
+          Dosing cycle finished. pH: {{ states('sensor.reservoir_ph') }},
+          EC: {{ states('sensor.reservoir_ec') }} mS/cm,
+          Temp: {{ states('sensor.reservoir_temperature') }}C.
+
+    # -----------------------------------------------------------------
+    # Step 11: Schedule next dose check
+    # Fires a timer that will trigger the next run via automation.
+    # -----------------------------------------------------------------
+    - service: timer.start
+      target:
+        entity_id: timer.grow_next_dose_check
+      data:
+        duration: "{{ states('input_number.grow_dose_interval_hours') | int(4) * 3600 }}"
